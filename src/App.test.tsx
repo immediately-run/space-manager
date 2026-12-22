@@ -54,10 +54,11 @@ describe("App", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("renders PanelSpaces in its full-tab layout, with Manage, for page.spaces", async () => {
+  it("renders PanelSpaces in its full-tab layout, without Manage, for page.spaces", async () => {
     live.region = REGION.page;
     render(<App />);
-    expect(await screen.findByRole("button", { name: "Manage" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: COPY.create })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manage" })).not.toBeInTheDocument();
   });
 
   it("renders the inventory for a null region and for a region it does not know", async () => {

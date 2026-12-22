@@ -2,7 +2,7 @@
 // the pending create, and listbox key movement. Components wire these; tests drive them.
 import type { SandboxMount, SpaceInfo } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
-import { spaceName } from "./display";
+import { codeOf, spaceName } from "./display";
 
 export type SpaceKind = "personal" | "shared";
 
@@ -66,11 +66,6 @@ export type ListState =
   | { status: "refused" }
   | { status: "auth-required" }
   | { status: "failed" };
-
-const codeOf = (e: unknown): string | undefined => {
-  const code = (e as { code?: unknown } | null)?.code;
-  return typeof code === "string" ? code : undefined;
-};
 
 /**
  * Maps a `listAllSpaces` rejection to a state. `forbidden` is a fork not yet consented
@@ -176,9 +171,8 @@ export function nextActiveIndex(key: string, index: number, count: number): numb
  * The option the listbox's focus sits on: the one the reader moved to, kept inside the
  * list as it shrinks, else the selected space, else the first.
  */
-export function activeOption(spaces: readonly SpaceInfo[], selectedId: string | null, moved: number | null): number {
-  if (spaces.length === 0) return 0;
-  if (moved !== null) return Math.min(moved, spaces.length - 1);
-  const selected = spaces.findIndex((s) => s.spaceId === selectedId);
-  return selected >= 0 ? selected : 0;
+export function activeOption(length: number, selected: number, moved: number | null): number {
+  if (length === 0) return 0;
+  if (moved !== null) return Math.min(moved, length - 1);
+  return Math.max(selected, 0);
 }

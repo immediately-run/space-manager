@@ -1,16 +1,11 @@
 // The panel.spaces and page.spaces layouts, driven against the SDK double: the invitee's
-// Invitations inbox, the narrow panel's absence of admin verbs, and the full tab's legacy
-// Manage modal and its stylesheet.
+// Invitations inbox, the narrow panel's absence of admin verbs, and the full tab's legacy conversion.
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Invite, SandboxMount, SpaceInfo } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
-// The shipped stylesheet as text, so the invite-row layout case asserts against what
-// ships. `vitest.config.ts` sets `css: true`; without it this import is empty and that
-// case would pass vacuously.
 import type { InventorySpace, SpaceKind } from "../lib/inventory";
-import legacyCss from "../components/legacy/legacy.css?raw";
 import { doubles, push, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
@@ -101,10 +96,11 @@ describe("PanelSpaces — the narrow panel and the full tab", () => {
     expect(await screen.findByText("Invitations")).toBeInTheDocument();
   });
 
-  it("the full tab exposes Manage for an owned space, create and connect", async () => {
+  it("the full tab keeps create and connect, but no Manage", async () => {
     doubles.listAllSpaces.mockResolvedValue([ownedSpace]);
     render(<PanelSpaces fullTab />);
-    expect(await screen.findByText("Manage")).toBeInTheDocument();
+    expect(await screen.findByText("My space")).toBeInTheDocument();
+    expect(screen.queryByText("Manage")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect Google Drive" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create a space" })).toBeInTheDocument();
   });
@@ -123,55 +119,28 @@ describe("PanelSpaces — the narrow panel and the full tab", () => {
     expect(within(await row("Legacy")).queryByText("shared")).not.toBeInTheDocument();
   });
 
-  it("after converting in Manage, the refreshed list shows the shared mark", async () => {
+  it("cancels conversion without a write, then shows the shared mark after confirming", async () => {
     let kind: SpaceKind = "personal";
     doubles.listAllSpaces.mockImplementation(async (): Promise<InventorySpace[]> => [{ spaceId: "s1", name: "Mine", role: "owner", kind }]);
     render(<PanelSpaces fullTab />);
-    await userEvent.click(await screen.findByRole("button", { name: "Manage" }));
-    await userEvent.click(await screen.findByRole("button", { name: /Convert to shared…/ }));
+    const trigger = await screen.findByRole("button", { name: COPY.convert });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole("button", { name: COPY.cancel }));
+    expect(trigger).toHaveFocus();
+    expect(doubles.protocolRequest).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: COPY.invite })).not.toBeInTheDocument();
+    await userEvent.click(trigger);
     doubles.protocolRequest.mockImplementation(async () => {
       kind = "shared";
       return { ok: true };
     });
-    await userEvent.click(screen.getByRole("button", { name: /Convert to shared — cannot be undone/ }));
+    await userEvent.click(within(screen.getByRole("group")).getByRole("button", { name: COPY.convert }));
     await waitFor(() =>
       expect(within(screen.getByText("Mine").closest("li") as HTMLElement).getByText("shared")).toBeInTheDocument(),
     );
   });
 
-  it("the invite row cannot push a control outside the dialog", async () => {
-    // On a narrow dialog the role select once spilled outside and the submit button was
-    // clipped. jsdom does not lay out, but it does cascade a stylesheet into
-    // getComputedStyle, so the two properties that make the overflow impossible are
-    // asserted on the real controls with the real stylesheet:
-    //   - the row wraps, so a control that will not fit moves to the next line;
-    //   - the growing input can shrink below its content width, so it gives way first.
-    // A flex item defaults to `min-width: auto`, which is why `flex: 1` alone overflowed.
-    // The geometric check ("nothing is clipped at 320px") needs a browser.
-    const user = userEvent.setup();
-    doubles.listAllSpaces.mockResolvedValue([ownedSpace]);
 
-    expect(legacyCss.length).toBeGreaterThan(0);
-    const style = document.createElement("style");
-    style.textContent = legacyCss;
-    document.head.appendChild(style);
-
-    render(<PanelSpaces fullTab />);
-    await user.click(await screen.findByText("Manage"));
-    const dialog = await screen.findByRole("dialog");
-
-    const input = within(dialog).getByPlaceholderText("handle");
-    const row = input.parentElement as HTMLElement;
-    const select = within(dialog).getAllByRole("combobox")[0];
-    const submit = within(dialog).getByRole("button", { name: "Invite" });
-
-    expect(row).toContainElement(select);
-    expect(row).toContainElement(submit);
-    expect(getComputedStyle(row).flexWrap).toBe("wrap");
-    expect(getComputedStyle(input).minWidth).toBe("0px");
-
-    style.remove();
-  });
 });
 
 describe("PanelSpaces — the full tab's create", () => {
@@ -200,7 +169,7 @@ describe("PanelSpaces — the full tab's create", () => {
     const settledRow = screen.getByText(COPY.untitled).closest("li") as HTMLElement;
     expect(settledRow).not.toHaveAttribute("aria-busy");
     expect(within(settledRow).getByText("owner")).toBeInTheDocument();
-    expect(within(settledRow).getByRole("button", { name: "Manage" })).toBeInTheDocument();
+    expect(within(settledRow).getByRole("button", { name: COPY.convert })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(COPY.created);
   });
 });

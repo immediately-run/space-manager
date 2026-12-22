@@ -6,23 +6,21 @@
 // only.
 //
 // The full-tab layout is `page.spaces` (the `/spaces` route): the same list plus create,
-// connect, the Manage modal on owned rows and the grant audit, which that binding's
+// connect, legacy conversion on owned private rows and the grant audit, which that binding's
 // `spaces:admin` allows.
-import { useState } from "react";
 import { COPY } from "../data/copy";
 import { useSpaceList } from "../hooks/useSpaceList";
 import { spaceName } from "../lib/display";
-import { inventoryItems, kindOf, type InventorySpace } from "../lib/inventory";
+import { inventoryItems, kindOf } from "../lib/inventory";
 import InvitationsInbox from "../components/InvitationsInbox";
 import CreateSpaceDoor from "../components/CreateSpaceDoor";
 import ConnectSourceEntry from "../components/ConnectSourceEntry";
-import ManageModal from "../components/legacy/ManageModal";
+import ConvertToShared from "../components/legacy/ConvertToShared";
 import AuditView from "../components/legacy/AuditView";
 import "./PanelSpaces.css";
 
 export default function PanelSpaces({ fullTab }: { fullTab: boolean }) {
   const list = useSpaceList();
-  const [selected, setSelected] = useState<InventorySpace | null>(null);
   const { state } = list;
 
   return (
@@ -59,19 +57,14 @@ export default function PanelSpaces({ fullTab }: { fullTab: boolean }) {
                   {pending ? COPY.creatingRow : s.role}
                 </span>
               </div>
-              {fullTab && !pending && s.role === "owner" && (
-                <button type="button" className="sm-manage" onClick={() => setSelected(s)}>
-                  Manage
-                </button>
+              {fullTab && !pending && s.role === "owner" && kindOf(s) === "personal" && (
+                <ConvertToShared spaceId={s.spaceId} onConverted={list.reload} />
               )}
             </li>
           ))}
         </ul>
       )}
       {fullTab && <p className="sm-msg" role="status">{list.announcement}</p>}
-      {fullTab && selected && (
-        <ManageModal space={selected} onClose={() => setSelected(null)} onSpacesChanged={list.reload} />
-      )}
       {fullTab && <AuditView />}
     </div>
   );

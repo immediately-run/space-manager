@@ -42,7 +42,7 @@ export default function Inventory() {
   if (state.status === "refused") return <p className="inv-refused">{COPY.listRefused}</p>;
 
   const spaces = state.status === "ready" ? sortInventory(state.spaces) : [];
-  const activeIndex = activeOption(spaces, selectedId, active);
+  const activeIndex = activeOption(spaces.length, spaces.findIndex((s) => s.spaceId === selectedId), active);
   const optionId = (i: number) => `${baseId}-opt-${i}`;
   const pointer = inviteLine(invites.length);
 

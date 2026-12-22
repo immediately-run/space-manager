@@ -1,0 +1,70 @@
+.people {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: clamp(12px, 5vw, 24px);
+  overflow-wrap: anywhere;
+}
+.people h2 { font: 600 1.65rem/1.1 var(--disp); }
+.people h3 { font: 600 1rem var(--disp); }
+.people header .tag { display: block; margin-bottom: 4px; }
+.people-message, .people .role-chip, .people-row em { font-size: .82rem; color: var(--ink-2); }
+.people-list, .people-pending { list-style: none; }
+.people-list { display: grid; gap: 4px; border-radius: var(--r-md); }
+.people-row, .people-pending li, .member-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.people-row {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.people-row:hover, .people-list:focus-visible .people-row[data-active] { border-color: var(--accent-2); }
+.people-row[aria-selected="true"] { background: var(--panel-2); border-color: var(--line-2); }
+.people-name { flex: 1; min-inline-size: 0; }
+.people-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  font: .68rem var(--mono);
+  color: var(--accent-3);
+}
+.member-heading { margin-bottom: 12px; }
+.member-heading .people-avatar { width: 42px; height: 42px; }
+.people-invites { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.people-form, .inline-confirm { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.people-form label:first-child { flex: 1 1 8rem; min-width: 0; }
+.people-form label, .member-role { display: grid; width: fit-content; gap: 4px; font-size: .82rem; }
+.people :is(input, select) {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  font: inherit;
+}
+.people :is(.btn, .btn-ghost), .inline-confirm .btn-ghost { min-height: 32px; padding: 4px 12px; font-size: .82rem; }
+.people :is(button, select):disabled { opacity: .6; cursor: default; }
+.people-pending li { justify-content: space-between; min-height: 32px; padding-block: 4px; font-size: .82rem; }
+.people [aria-busy="true"] { color: var(--ink-2); }
+.inline-confirm { margin-block: 8px; }
+.inline-confirm p { flex-basis: 100%; }
+.live-region {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
