@@ -1,0 +1,163 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { GrantRecord, SpacesModeSpace } from "@immediately-run/sdk";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { doubles, live, push, refusal, resetDoubles } from "../test/sdkDouble";
+
+vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
+vi.mock("@immediately-run/sdk/sandboxUtils", async () => (await import("../test/sdkDouble")).sandboxUtilsModule);
+
+import SettingsSection from "./SettingsSection";
+
+const owner: SpacesModeSpace = { id: "s1", name: "Team notes", role: "owner", kind: "personal", root: null };
+const reader: SpacesModeSpace = { ...owner, role: "reader", kind: "shared" };
+const grants: GrantRecord[] = [
+  { appKey: "github__acme__notes", spaceId: "s1", mountId: "m1", mode: "ro", subtree: "drafts/" },
+  { appKey: "github__acme__edit", spaceId: "s1", mountId: "m1", mode: "rw" },
+  { appKey: "github__other__space", spaceId: "s2", mountId: "m2", mode: "rw" },
+];
+
+beforeEach(() => {
+  resetDoubles();
+  doubles.listGrants.mockResolvedValue(grants);
+});
+
+function openSection(space: SpacesModeSpace, section?: string) {
+  live.mode = { route: { spaceId: space.id, activity: "settings", section }, space };
+  return render(<SettingsSection />);
+}
+
+function pending<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+describe("SettingsSection — Sharing", () => {
+  it("makes one host conversion request after confirmation and announces the committed result", async () => {
+    const user = userEvent.setup();
+    const result = pending<unknown>();
+    doubles.protocolRequest.mockReturnValue(result.promise);
+    openSection(owner, "danger");
+    const trigger = screen.getByRole("button", { name: "Convert to shared…" });
+    expect(screen.getByText("Private. Only you have access.")).toBeInTheDocument();
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText(/Convert “Team notes” to shared\? This can’t be undone/)).toBeInTheDocument();
+    expect(doubles.protocolRequest).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Convert to shared" }));
+    expect(trigger).toHaveTextContent("Converting…");
+    await user.click(trigger);
+    expect(doubles.protocolRequest).toHaveBeenCalledExactlyOnceWith(
+      "protocol-spaces", "convertToShared", [{ spaceId: "s1", confirm: true }],
+    );
+    await act(async () => result.resolve({ ok: true }));
+    expect(screen.getByRole("status")).toHaveTextContent("This space is shared.");
+    expect(trigger).not.toBeInTheDocument();
+  });
+
+  it("Cancel restores the box and moves focus back", async () => {
+    const user = userEvent.setup();
+    openSection(owner);
+    const trigger = screen.getByRole("button", { name: "Convert to shared…" });
+    await user.click(trigger);
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-disabled", "false");
+    expect(doubles.protocolRequest).not.toHaveBeenCalled();
+  });
+
+  it("shows only the shared statement to a reader", () => {
+    openSection(reader);
+    expect(screen.getByText("This space is shared.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("explains a forbidden conversion and leaves the trigger available", async () => {
+    const user = userEvent.setup();
+    doubles.protocolRequest.mockRejectedValue(refusal("forbidden"));
+    openSection(owner);
+    await user.click(screen.getByRole("button", { name: "Convert to shared…" }));
+    await user.click(screen.getByRole("button", { name: "Convert to shared" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Only the owner can convert this space.");
+    expect(screen.getByRole("button", { name: "Convert to shared…" })).toHaveAttribute("aria-disabled", "false");
+  });
+});
+
+describe("SettingsSection — Apps", () => {
+  it("filters the rows and keeps a pending slot until Revoke settles, then removes it and announces", async () => {
+    const user = userEvent.setup();
+    const result = pending<void>();
+    doubles.revokeGrant.mockReturnValue(result.promise);
+    openSection(owner, "apps");
+    expect(screen.getByRole("heading", { name: "Apps that hold this space." })).toBeInTheDocument();
+    const [row, otherRow] = await screen.findAllByRole("listitem");
+    expect(row).toHaveTextContent("acme/notes may read · drafts/");
+    expect(otherRow).toHaveTextContent("acme/edit may change");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    await user.click(within(row).getByRole("button", { name: "Revoke" }));
+    expect(doubles.revokeGrant).toHaveBeenCalledExactlyOnceWith("github__acme__notes", "s1");
+    expect(screen.getAllByRole("listitem")).toEqual([row, otherRow]);
+    expect(row).toHaveAttribute("aria-busy", "true");
+    expect(row).toHaveTextContent("Revoking…");
+    expect(row).not.toHaveTextContent("acme/notes may read");
+    await act(async () => result.resolve());
+    expect(screen.getAllByRole("listitem")).toEqual([otherRow]);
+    expect(screen.getByRole("status")).toHaveTextContent("Revoked access for acme/notes.");
+  });
+
+  it("restores a failed revoke in its place with the reason and announces it", async () => {
+    const result = pending<void>();
+    doubles.revokeGrant.mockReturnValue(result.promise);
+    openSection(owner, "apps");
+    const [row] = await screen.findAllByRole("listitem");
+    await userEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    await act(async () => result.reject(new Error("Access changed.")));
+    expect(screen.getAllByRole("listitem")[0]).toBe(row);
+    expect(row).not.toHaveAttribute("aria-busy");
+    expect(row).toHaveTextContent("acme/notes may read");
+    expect(row).toHaveTextContent("Access changed.");
+    expect(within(row).getByRole("button", { name: "Revoke" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Access changed.");
+  });
+
+  it("settles all rows for the revoked app in this space but keeps other apps", async () => {
+    doubles.listGrants.mockResolvedValue([...grants, { ...grants[0], subtree: "archive/" }]);
+    openSection(owner, "apps");
+    const [row] = await screen.findAllByRole("listitem");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    await userEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("listitem")).toHaveTextContent("acme/edit may change");
+  });
+
+  it("shows the grants to a non-owner without Revoke", async () => {
+    openSection(reader, "apps");
+    expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+  });
+
+  it("reports a listGrants rejection instead of an empty list", async () => {
+    doubles.listGrants.mockRejectedValue(refusal("forbidden"));
+    openSection(owner, "apps");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the apps that hold this space.");
+    expect(screen.queryByText("No apps hold this space.")).not.toBeInTheDocument();
+  });
+
+  it("discards a late grant list after switching spaces", async () => {
+    const first = pending<GrantRecord[]>();
+    doubles.listGrants.mockReturnValueOnce(first.promise);
+    openSection(owner, "apps");
+    await push({ mode: {
+      route: { spaceId: "s2", activity: "settings", section: "apps" },
+      space: { ...owner, id: "s2" },
+    } });
+    expect(await screen.findByText("other/space may change")).toBeInTheDocument();
+    await act(async () => first.resolve(grants));
+    expect(screen.queryByText(/acme\/notes/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+});

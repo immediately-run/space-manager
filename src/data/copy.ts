@@ -3,6 +3,7 @@
 // never spells them again.
 
 export const COPY = {
+  cancel: "Cancel",
   eyebrow: "/SPACES",
   heading: "Your spaces.",
   untitled: "Untitled space",
@@ -42,7 +43,7 @@ export const COPY = {
   kindShared: "Shared",
   sharedNote: "More than one person will be able to change it.",
 
-  // The narrow panel and the full-tab page (panel.spaces, page.spaces).
+  // The narrow panel (panel.spaces).
   panelTitle: "Spaces",
   panelEmpty: "No spaces yet. Apps create them on demand.",
   panelSignIn: "Sign in to manage your spaces.",

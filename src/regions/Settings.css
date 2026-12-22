@@ -1,0 +1,47 @@
+.space-settings {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+  padding: 16px;
+}
+.space-settings h2:not(.tag) { font: 600 22px/1.2 var(--disp); }
+.space-settings .btn-ghost { font-size: 13px; padding: 6px 12px; min-height: 32px; }
+.space-settings .btn-ghost[aria-disabled="true"] { opacity: .65; cursor: default; }
+.space-settings .inline-confirm {
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  max-width: 46ch;
+}
+.space-settings .inline-confirm p { margin-bottom: 8px; }
+.space-settings .inline-confirm button { margin: 4px 8px 0 0; }
+.settings-options, .settings-grants { list-style: none; width: 100%; }
+.settings-options li {
+  cursor: pointer;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+}
+.settings-options li:hover, .settings-options [aria-selected="true"] { background: var(--panel-2); }
+.settings-options:focus-visible { outline: none; }
+.settings-options:focus-visible [data-active="true"] { border-color: var(--accent-2); }
+.settings-grants li { padding: 8px 0; border-top: 1px solid var(--line); }
+.settings-grant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+}
+.settings-grant code { font-family: var(--mono); color: var(--ink-2); }
+.settings-error { color: var(--accent-3); }
+.settings-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

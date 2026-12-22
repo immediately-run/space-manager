@@ -7,6 +7,11 @@ import { COPY } from "../data/copy";
 /** `user:<uid>` → `<uid>`. */
 export const uidOf = (principal: string): string => principal.replace(/^user:/, "");
 
+export const codeOf = (e: unknown): string | undefined => {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : undefined;
+};
+
 /** appKey = enc(provider)__enc(namespace)__enc(repository) → `namespace/repository`. */
 export const decodeApp = (appKey: string): string => {
   try {

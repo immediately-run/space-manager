@@ -9,7 +9,8 @@ regions, each rendering its own component (`src/App.tsx`):
 | `panel.spaces.inventory` (and `null`, plain `vite dev`) | `src/regions/Inventory.tsx` — the Spaces activity's list of your spaces |
 | `mainpane.spaces.launcher` | `src/regions/Launcher.tsx` — with nothing selected, Create a space |
 | `panel.spaces` | `src/regions/PanelSpaces.tsx` — the narrow list and the Invitations inbox |
-| `page.spaces` | `src/regions/PanelSpaces.tsx`, full tab — plus Manage (invite, roles, remove) and the grant audit |
+| `panel.spaces.settings` | `src/regions/SettingsSections.tsx` — the selected space's sections |
+| `mainpane.spaces.section` | `src/regions/SettingsSection.tsx` — Sharing or the space's app grants |
 
 Elevated capabilities: `spaces:user` (enumerate all the user's spaces) +
 `spaces:admin` (membership mutations). The host resolves handles (the identity

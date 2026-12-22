@@ -75,6 +75,7 @@ export function resetDoubles() {
   doubles.declineInvite.mockResolvedValue(undefined);
   doubles.revokeInvite.mockResolvedValue(undefined);
   doubles.listGrants.mockResolvedValue([]);
+  doubles.revokeGrant.mockResolvedValue(undefined);
   doubles.createSpace.mockResolvedValue({ id: "s-new", path: "/mnt/s-new", type: "firestore" });
   doubles.navigateSpaces.mockResolvedValue(undefined);
   doubles.protocolRequest.mockResolvedValue({ ok: true });
