@@ -5,7 +5,6 @@ import { COPY } from "../data/copy";
 import { doubles, live, push, refusal, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
-vi.mock("@immediately-run/sdk/sandboxUtils", async () => (await import("../test/sdkDouble")).sandboxUtilsModule);
 
 import SettingsSections from "./SettingsSections";
 
@@ -53,5 +52,8 @@ describe("SettingsSections", () => {
     await userEvent.click(screen.getByRole("option", { name: "Apps" }));
     expect(screen.getByRole("status")).toHaveTextContent(COPY.sectionFailed);
     expect(screen.getByRole("option", { name: "Sharing", selected: true })).toBeInTheDocument();
+    doubles.navigateSpaces.mockResolvedValue(undefined);
+    await userEvent.click(screen.getByRole("option", { name: "Apps" }));
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 });

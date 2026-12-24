@@ -20,6 +20,7 @@ export default function SettingsSections() {
   const active = resolveSection(activeId ?? selected?.id, sections);
   const optionId = (id: string) => `${baseId}-${id}`;
   const open = (section: string) => {
+    announce("");
     void navigateSpaces({ spaceId: space.id, activity: "settings", section }).catch(() => {
       announce(COPY.sectionFailed);
     });

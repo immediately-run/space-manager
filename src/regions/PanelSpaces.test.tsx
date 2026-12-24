@@ -7,7 +7,6 @@ import type { InventorySpace } from "../lib/inventory";
 import { doubles, push, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
-vi.mock("@immediately-run/sdk/sandboxUtils", async () => (await import("../test/sdkDouble")).sandboxUtilsModule);
 
 import PanelSpaces from "./PanelSpaces";
 

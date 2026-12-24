@@ -1,8 +1,7 @@
 // The Settings activity's requests to the host, kept above the section switch and per space,
 // so leaving a section never forgets a conversion or a revoke that is still running.
 import { useEffect, useRef, useState } from "react";
-import { revokeGrant } from "@immediately-run/sdk";
-import { protocolRequest } from "@immediately-run/sdk/sandboxUtils";
+import { invoke, revokeGrant } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
 import { codeOf, decodeApp } from "../lib/display";
 import { revocationKey, revokeFailureLine, type Revocation } from "../lib/settings";
@@ -36,7 +35,7 @@ export function useSettingsWork(shownSpace: string | undefined, announce: (line:
     say(spaceId, COPY.converting);
     try {
       // Compatibility path until the SDK pin and R3-1447's host confirmation land.
-      await protocolRequest("protocol-spaces", "convertToShared", [{ spaceId, confirm: true }]);
+      await invoke("spaces:convertToShared", { spaceId, confirm: true });
       setConversion(spaceId, { status: "shared" });
       say(spaceId, COPY.converted);
     } catch (e) {

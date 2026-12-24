@@ -8,6 +8,7 @@
 import { useEffect, useReducer } from "react";
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
+import { invoke } from "@immediately-run/sdk/catalog";
 import type {
   GrantRecord,
   Invite,
@@ -17,6 +18,11 @@ import type {
   SpacesModeState,
   SpacesTarget,
 } from "@immediately-run/sdk";
+
+/** The host answers a refusal like any other reply; the SDK is what turns it into an Error. */
+type HostReply = { ok: true; data?: unknown } | { ok: false; code: string };
+export const answer = (data?: unknown): HostReply => ({ ok: true, data });
+export const refuse = (code: string): HostReply => ({ ok: false, code });
 
 export const doubles = {
   listAllSpaces: vi.fn<() => Promise<SpaceInfo[]>>(),
@@ -32,7 +38,8 @@ export const doubles = {
   revokeGrant: vi.fn<(appKey: string, spaceId: string) => Promise<void>>(),
   createSpace: vi.fn<(opts?: unknown) => Promise<Partial<SandboxMount>>>(),
   navigateSpaces: vi.fn<(target: SpacesTarget) => Promise<void>>(),
-  protocolRequest: vi.fn<(scheme: string, method: string, args: unknown[]) => Promise<unknown>>(),
+  /** What the host answers a request the app makes by name: see `answer` and `refuse`. */
+  hostRequest: vi.fn<(scheme: string, method: string, params: unknown[]) => Promise<HostReply>>(),
 };
 
 interface Live {
@@ -78,10 +85,10 @@ export function resetDoubles() {
   doubles.revokeGrant.mockResolvedValue(undefined);
   doubles.createSpace.mockResolvedValue({ id: "s-new", path: "/mnt/s-new", type: "firestore" });
   doubles.navigateSpaces.mockResolvedValue(undefined);
-  doubles.protocolRequest.mockResolvedValue({ ok: true });
+  doubles.hostRequest.mockResolvedValue(answer());
 }
 
-/** A host refusal, shaped as the SDK rejects: an Error carrying `code`. */
+/** A refusal as the SDK's own verbs reject with it: an Error carrying `code`. */
 export const refusal = (code: string) => Object.assign(new Error(code), { code });
 
 /** The module the `vi.mock` factory returns for `@immediately-run/sdk`. */
@@ -99,13 +106,21 @@ export const sdkModule = {
   revokeGrant: (k: string, id: string) => doubles.revokeGrant(k, id),
   createSpace: (opts?: unknown) => doubles.createSpace(opts),
   navigateSpaces: (t: SpacesTarget) => doubles.navigateSpaces(t),
+  // The SDK's own function, over the host below, so its naming and its reading of a refusal are tested.
+  invoke,
   useInvites: () => useLive(() => live.invites),
   useSpacesMode: () => useLive(() => live.mode),
   useRegion: () => live.region,
   useAuth: () => ({ status: live.auth }),
 };
 
-/** The module the `vi.mock` factory returns for `@immediately-run/sdk/sandboxUtils`. */
-export const sandboxUtilsModule = {
-  protocolRequest: (scheme: string, method: string, args: unknown[]) => doubles.protocolRequest(scheme, method, args),
-};
+// Where the SDK looks for its host.
+Object.assign(globalThis, {
+  __immediatelyRun__: {
+    transport: {
+      protocolRequest: (scheme: string, method: string, params: unknown[]) => doubles.hostRequest(scheme, method, params),
+      sendMessage: () => {},
+      onMessage: () => ({ dispose: () => {} }),
+    },
+  },
+});
