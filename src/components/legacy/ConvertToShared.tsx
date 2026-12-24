@@ -31,7 +31,7 @@ export default function ConvertToShared({ spaceId, onConverted }: {
   };
 
   return (
-    <div className="sm-convert">
+    <div>
       <button type="button" className="sm-remove" ref={trigger} disabled={busy}
         onClick={() => setArmed(true)}>{busy ? COPY.converting : COPY.convert}</button>
       {armed && <InlineConfirm question={COPY.confirmConversion} confirmLabel={COPY.convert}

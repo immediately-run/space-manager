@@ -3,19 +3,20 @@ import { inviteToSpace, listPendingInvites, revokeInvite, type Invite, type Memb
 import { COPY } from "../data/copy";
 import { usePeopleList } from "../hooks/usePeopleList";
 import { codeOf, labelOf, uidOf } from "../lib/display";
-import { inviteErrorCopy, memberRows } from "../lib/people";
+import { hasLogin, inviteErrorCopy, memberRows } from "../lib/people";
 import RoleSelect from "./RoleSelect";
 
-export default function SpaceInvites({ spaceId, members, self, announce }: {
+export default function SpaceInvites({ spaceId, members, reloadMembers, self, announce }: {
   spaceId: string;
   members: Member[];
+  reloadMembers: () => Promise<Member[]>;
   self?: Member;
   announce: (message: string) => void;
 }) {
   const heading = useId();
   const formError = useId();
   const handleInput = useRef<HTMLInputElement>(null);
-  const [list, setList] = usePeopleList(listPendingInvites, spaceId);
+  const { list, reload, settle } = usePeopleList(listPendingInvites, spaceId);
   const [handle, setHandle] = useState("");
   const [role, setRole] = useState<Role>("writer");
   const [sending, setSending] = useState<string | null>(null);
@@ -29,28 +30,35 @@ export default function SpaceInvites({ spaceId, members, self, announce }: {
     return member ? labelOf(member) : `#${uid}`;
   };
 
+  const refuse = (line: string) => {
+    setError(line);
+    setSending(null);
+    announce(line);
+    handleInput.current?.focus();
+  };
+
   const onInvite = async (e: FormEvent) => {
     e.preventDefault();
     if (!target || busy || list.status === "loading") return;
     setError("");
     setSending(target);
     try {
+      // The row may be out of date (removed in the member pane), so look again before refusing.
+      if (hasLogin(members, target) && hasLogin(await reloadMembers(), target)) {
+        refuse(COPY.alreadyMember(target));
+        return;
+      }
       await inviteToSpace(spaceId, target, role);
     } catch (e) {
-      const line = inviteErrorCopy(codeOf(e), target);
-      setError(line);
-      setSending(null);
-      announce(line);
-      handleInput.current?.focus();
+      refuse(inviteErrorCopy(codeOf(e), target));
       return;
     }
     setHandle("");
     // The pinned SDK returns void. Only the pending list can supply the new offer's uid.
     try {
-      setList({ status: "ready", rows: await listPendingInvites(spaceId) });
+      await reload();
       announce(COPY.invited);
     } catch {
-      setList({ status: "failed" });
       announce(`${COPY.invited} ${COPY.pendingFailed}`);
     } finally {
       setSending(null);
@@ -64,9 +72,7 @@ export default function SpaceInvites({ spaceId, members, self, announce }: {
     setRevoking(invite.uid);
     try {
       await revokeInvite(spaceId, invite.uid);
-      setList((prev) => prev.status === "ready"
-        ? { status: "ready", rows: prev.rows.filter((row) => row.uid !== invite.uid) }
-        : prev);
+      settle((rows) => rows.filter((row) => row.uid !== invite.uid));
       announce(COPY.revoked);
       handleInput.current?.focus();
     } catch {
@@ -78,7 +84,7 @@ export default function SpaceInvites({ spaceId, members, self, announce }: {
   };
 
   // An idempotent reinvite of a visible handle shouldn't draw a duplicate row.
-  const hasHandle = sending !== null && [...members, ...pending].some((row) => row.login?.toLowerCase() === sending.toLowerCase());
+  const hasHandle = sending !== null && hasLogin([...members, ...pending], sending);
   return (
     <section className="people-invites" aria-labelledby={heading}>
       <h3 id={heading}>{COPY.inviteByHandle}</h3>
@@ -93,7 +99,7 @@ export default function SpaceInvites({ spaceId, members, self, announce }: {
         </button>
       </form>
       {error && <p className="people-message" id={formError}>{error}</p>}
-      {list.status === "failed" && <p className="people-message">{COPY.pendingFailed}</p>}
+      {(list.status === "failed" || (list.status === "ready" && list.stale)) && <p className="people-message">{COPY.pendingFailed}</p>}
       {(pending.length > 0 || (sending && !hasHandle)) && (
         <>
           <h3>{COPY.pendingInvites}</h3>

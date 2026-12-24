@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceInfo } from "@immediately-run/sdk";
 import { COPY } from "./data/copy";
 import { REGION } from "./lib/regions";
+import { members, peopleMode } from "./test/peopleFixtures";
 import { doubles, live, resetDoubles } from "./test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("./test/sdkDouble")).sdkModule);
@@ -43,6 +44,22 @@ describe("App", () => {
     render(<App />);
     expect(screen.queryByRole("button", { name: COPY.create })).not.toBeInTheDocument();
     expect(screen.queryByText(COPY.pickASpace)).not.toBeInTheDocument();
+  });
+
+  it("renders the members for panel.spaces.people", async () => {
+    live.region = "panel.spaces.people";
+    live.mode = peopleMode;
+    doubles.getSpaceMembers.mockResolvedValue(members);
+    render(<App />);
+    expect(await screen.findByRole("option", { name: /@jack/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: COPY.peopleHeading })).toBeInTheDocument();
+  });
+
+  it("renders the member pane for mainpane.spaces.member", () => {
+    live.region = "mainpane.spaces.member";
+    render(<App />);
+    expect(screen.getByText(COPY.pickMember)).toBeInTheDocument();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
   it("renders PanelSpaces in its narrow layout for panel.spaces", async () => {

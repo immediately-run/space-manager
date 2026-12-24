@@ -1,5 +1,5 @@
-import { useId, useRef, useState } from "react";
-import { getSpaceMembers, setSpaceRole, unshareSpace, useSpacesMode, type Member, type Role, type SpacesModeState } from "@immediately-run/sdk";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { getSpaceMembers, navigateSpaces, setSpaceRole, unshareSpace, useSpacesMode, type Member, type Role, type SpacesModeState } from "@immediately-run/sdk";
 import InlineConfirm from "../components/InlineConfirm";
 import LiveRegion from "../components/LiveRegion";
 import MemberAvatar from "../components/MemberAvatar";
@@ -21,10 +21,14 @@ export default function MemberPane() {
 }
 
 function MemberSpace({ spaceId, mode }: { spaceId: string; mode: SpacesModeState }) {
-  const [list, setList] = usePeopleList<ViewerMember>(getSpaceMembers, spaceId);
+  // Reloaded with the selection, like the panel's list, so a member it lists is found here too.
+  const { list, settle } = usePeopleList<ViewerMember>(getSpaceMembers, spaceId, mode.route.member);
   const { announcement, announce } = useAnnounce();
   const [write, setWrite] = useState<{ uid: string; role?: Role } | null>(null);
   const [error, setError] = useState<{ uid: string; text: string } | null>(null);
+  const pane = useRef<HTMLElement>(null);
+  const shown = useRef(mode.route.member);
+  useEffect(() => { shown.current = mode.route.member; }, [mode.route.member]);
   const members = list.status === "ready" ? list.rows : [];
   const member = members.find((m) => uidOf(m.grantee) === mode.route.member);
   const space = mode.space?.id === spaceId ? mode.space : null;
@@ -35,16 +39,19 @@ function MemberSpace({ spaceId, mode }: { spaceId: string; mode: SpacesModeState
     if (write) return;
     setWrite({ uid, role });
     setError(null);
+    // The control that started this is about to be disabled or unmounted; hold focus here.
+    pane.current?.focus();
     try {
       if (role) await setSpaceRole(spaceId, uid, role);
       else await unshareSpace(spaceId, uid);
-      setList((prev) => prev.status === "ready" ? {
-        status: "ready",
-        rows: role
-          ? prev.rows.map((m) => uidOf(m.grantee) === uid ? { ...m, role } : m)
-          : prev.rows.filter((m) => uidOf(m.grantee) !== uid),
-      } : prev);
+      settle((rows) => role
+        ? rows.map((m) => uidOf(m.grantee) === uid ? { ...m, role } : m)
+        : rows.filter((m) => uidOf(m.grantee) !== uid));
       announce(role ? COPY.roleChanged : COPY.removed);
+      if (!role && shown.current === uid) {
+        // If the host refuses, the pane still shows no selection; only the panel stays behind.
+        navigateSpaces({ spaceId, activity: "people" }).catch(() => {});
+      }
     } catch (e) {
       const text = codeOf(e) === "owner-lockout" ? COPY.ownerLockout : role ? COPY.roleFailed : COPY.removeFailed;
       setError({ uid, text });
@@ -55,12 +62,12 @@ function MemberSpace({ spaceId, mode }: { spaceId: string; mode: SpacesModeState
   };
 
   return (
-    <section className="people member-pane" aria-label={COPY.peopleHeading}>
+    <section className="people member-pane" ref={pane} tabIndex={-1} aria-label={COPY.peopleHeading}>
       {!member ? (
         <p>{!mode.route.member ? COPY.pickMember : list.status === "failed" ? COPY.membersFailed
           : list.status === "loading" ? COPY.loading : COPY.pickMember}</p>
       ) : (
-        <MemberDetails key={member.grantee} member={member}
+        <MemberDetails key={member.grantee} member={member} pane={pane}
           admin={{ owner, canSetRole: space?.kind === "shared", locked: isLastOwner(member, members) }}
           write={write && { current: write.uid === mode.route.member, role: write.uid === mode.route.member ? write.role : undefined }}
           error={error?.uid === mode.route.member ? error?.text : undefined}
@@ -71,8 +78,9 @@ function MemberSpace({ spaceId, mode }: { spaceId: string; mode: SpacesModeState
   );
 }
 
-function MemberDetails({ member, admin, write, error, onWrite }: {
+function MemberDetails({ member, pane, admin, write, error, onWrite }: {
   member: Member;
+  pane: RefObject<HTMLElement | null>;
   admin: { owner: boolean; canSetRole: boolean; locked: boolean };
   write: { current: boolean; role?: Role } | null;
   error?: string;
@@ -80,6 +88,16 @@ function MemberDetails({ member, admin, write, error, onWrite }: {
 }) {
   const [confirm, setConfirm] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const roleSelect = useRef<HTMLSelectElement>(null);
+  const returnTo = useRef<RefObject<HTMLElement | null>>(null);
+  const settled = write === null;
+  // Give focus back to the control that wrote, unless the reader has moved on.
+  useEffect(() => {
+    if (!settled || !returnTo.current) return;
+    const control = returnTo.current.current;
+    returnTo.current = null;
+    if (document.hasFocus() && document.activeElement === pane.current) control?.focus();
+  }, [settled, pane]);
   const reasonId = useId();
   const label = labelOf(member);
   const locked = admin.locked ? COPY.ownerLockout : undefined;
@@ -103,14 +121,15 @@ function MemberDetails({ member, admin, write, error, onWrite }: {
         <>
           <label className="member-role">{COPY.role}
             <RoleSelect value={write?.role ?? member.role} disabled={Boolean(locked || write)}
-              aria-describedby={locked ? reasonId : undefined} onRole={onWrite} />
+              aria-describedby={locked ? reasonId : undefined} ref={roleSelect}
+              onRole={(role) => { returnTo.current = roleSelect; onWrite(role); }} />
           </label>
           {locked && <p id={reasonId} className="people-message">{locked}</p>}
         </>
       ) : <RoleChip roleLabel={member.role} />}
       {confirm && admin.owner && !admin.locked && write === null && (
         <InlineConfirm question={COPY.removeQuestion(label)} confirmLabel={COPY.remove}
-          onCancel={cancel} onConfirm={() => { setConfirm(false); onWrite(); }} />
+          onCancel={cancel} onConfirm={() => { setConfirm(false); returnTo.current = menuButton; onWrite(); }} />
       )}
       {error && <p className="people-message">{error}</p>}
     </div>

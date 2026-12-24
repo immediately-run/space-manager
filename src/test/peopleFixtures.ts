@@ -10,3 +10,15 @@ export const peopleMode: SpacesModeState = {
   route: { spaceId: "s1", activity: "people" },
   space: { id: "s1", role: "owner", kind: "shared", name: "Finance", root: null },
 };
+/** Another space the reader also owns, with nobody selected. */
+export const otherMode: SpacesModeState = {
+  route: { spaceId: "s2", activity: "people" },
+  space: { id: "s2", role: "owner", kind: "shared", name: "Legal", root: null },
+};
+/** A promise the test settles by hand. */
+export function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}

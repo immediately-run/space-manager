@@ -4,7 +4,8 @@ import { uidOf } from "./display";
 
 export const ROLES: readonly Role[] = ["owner", "writer", "reader"];
 
-// Optional host annotation on the members reply; no auth identity grant is needed.
+// The host marks the caller's own row on the members reply, so *you* needs no auth identity
+// grant. The pinned SDK's `Member` does not declare the field yet.
 export type ViewerMember = Member & { self?: boolean };
 
 export function memberRows(members: readonly Member[], pending: readonly Invite[], selfUid?: string) {
@@ -21,6 +22,9 @@ export const canAdminister = (role: Role | undefined): boolean => role === "owne
 export function isLastOwner(member: Member, members: readonly Member[]): boolean {
   return member.role === "owner" && !members.some((m) => m.role === "owner" && m.grantee !== member.grantee);
 }
+
+export const hasLogin = (rows: readonly { login?: string }[], login: string): boolean =>
+  rows.some((row) => row.login?.toLowerCase() === login.toLowerCase());
 
 export function inviteErrorCopy(code: string | undefined, handle: string): string {
   switch (code) {

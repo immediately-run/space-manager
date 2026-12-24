@@ -62,6 +62,7 @@ export const COPY = {
   inviting: "Inviting…",
   invited: "Invitation sent.",
   noUser: (handle: string) => `No user “@${handle}”.`,
+  alreadyMember: (handle: string) => `“@${handle}” is already a member.`,
   inviteQuota: "Too many pending invites.",
   forbidden: "Not allowed.",
   inviteFailed: "Couldn’t invite.",

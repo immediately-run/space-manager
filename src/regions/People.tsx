@@ -18,7 +18,9 @@ export default function People() {
 }
 
 function PeoplePanel({ spaceId, mode }: { spaceId: string; mode: SpacesModeState }) {
-  const [list] = usePeopleList<ViewerMember>(getSpaceMembers, spaceId);
+  // The member pane writes in its own frame, and the two share only the route: a change of
+  // selection (a removal clears it) is what tells this list to look again.
+  const { list, reload } = usePeopleList<ViewerMember>(getSpaceMembers, spaceId, mode.route.member);
   const { announcement, announce } = useAnnounce();
   const [active, setActive] = useState<number | null>(null);
   const id = useId();
@@ -52,7 +54,7 @@ function PeoplePanel({ spaceId, mode }: { spaceId: string; mode: SpacesModeState
         <h2 id={`${id}-heading`}>{COPY.peopleHeading}</h2>
       </header>
       {list.status === "loading" && <p className="people-message" aria-busy="true">{COPY.loading}</p>}
-      {list.status === "failed" && <p className="people-message">{COPY.membersFailed}</p>}
+      {(list.status === "failed" || (list.status === "ready" && list.stale)) && <p className="people-message">{COPY.membersFailed}</p>}
       {list.status === "ready" && rows.length === 0 && <p className="people-message">{COPY.peopleEmpty}</p>}
       {rows.length > 0 && (
         <ul className="people-list" role="listbox" tabIndex={0} aria-labelledby={`${id}-heading`}
@@ -74,7 +76,7 @@ function PeoplePanel({ spaceId, mode }: { spaceId: string; mode: SpacesModeState
       )}
       {/* Conversion in People requires R3-1447's host confirmation, not the legacy wire literal. */}
       {space?.kind === "shared" && canAdminister(space.role) && (
-        <SpaceInvites spaceId={spaceId} members={members} self={self} announce={announce} />
+        <SpaceInvites spaceId={spaceId} members={members} reloadMembers={reload} self={self} announce={announce} />
       )}
       <LiveRegion {...announcement} />
     </section>

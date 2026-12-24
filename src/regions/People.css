@@ -5,6 +5,8 @@
   padding: clamp(12px, 5vw, 24px);
   overflow-wrap: anywhere;
 }
+/* Focused by script only, to hold focus while a write runs. */
+.member-pane:focus { outline: none; }
 .people h2 { font: 600 1.65rem/1.1 var(--disp); }
 .people h3 { font: 600 1rem var(--disp); }
 .people header .tag { display: block; margin-bottom: 4px; }
