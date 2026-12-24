@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { doubles, live, push, resetDoubles } from "../test/sdkDouble";
+import { COPY } from "../data/copy";
+import { doubles, live, push, refusal, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
 vi.mock("@immediately-run/sdk/sandboxUtils", async () => (await import("../test/sdkDouble")).sandboxUtilsModule);
@@ -40,5 +41,17 @@ describe("SettingsSections", () => {
     expect(screen.getByRole("option", { name: "Apps", selected: true })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Sharing" }));
     expect(doubles.navigateSpaces).toHaveBeenLastCalledWith({ spaceId: "s1", activity: "settings", section: "sharing" });
+  });
+
+  it("says so when the host refuses to open a section", async () => {
+    live.mode = {
+      route: { spaceId: "s1", activity: "settings" },
+      space: { id: "s1", name: "Notes", role: "owner", kind: "personal", root: null },
+    };
+    doubles.navigateSpaces.mockRejectedValue(refusal("forbidden"));
+    render(<SettingsSections />);
+    await userEvent.click(screen.getByRole("option", { name: "Apps" }));
+    expect(screen.getByRole("status")).toHaveTextContent(COPY.sectionFailed);
+    expect(screen.getByRole("option", { name: "Sharing", selected: true })).toBeInTheDocument();
   });
 });

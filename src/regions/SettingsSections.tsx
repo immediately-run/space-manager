@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { navigateSpaces, useSpacesMode } from "@immediately-run/sdk";
 import LiveRegion from "../components/LiveRegion";
+import { COPY } from "../data/copy";
 import { useAnnounce } from "../lib/announce";
 import { nextActiveIndex } from "../lib/inventory";
 import { resolveSection, visibleSections } from "../lib/settings";
@@ -20,7 +21,7 @@ export default function SettingsSections() {
   const optionId = (id: string) => `${baseId}-${id}`;
   const open = (section: string) => {
     void navigateSpaces({ spaceId: space.id, activity: "settings", section }).catch(() => {
-      announce("Could not open this section.");
+      announce(COPY.sectionFailed);
     });
   };
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
@@ -37,7 +38,7 @@ export default function SettingsSections() {
 
   return (
     <section className="space-settings" aria-labelledby={`${baseId}-heading`}>
-      <h2 className="tag" id={`${baseId}-heading`}>/SETTINGS</h2>
+      <h2 className="tag" id={`${baseId}-heading`}>{COPY.settingsEyebrow}</h2>
       <ul className="settings-options" role="listbox" tabIndex={0} aria-labelledby={`${baseId}-heading`}
         aria-activedescendant={active && optionId(active.id)} onKeyDown={onKeyDown}
         onBlur={() => setActiveId(undefined)}>

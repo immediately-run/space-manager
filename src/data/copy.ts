@@ -1,4 +1,4 @@
-// Every user-facing string the spaces mode's inventory renders, in one place. The
+// Every user-facing string this app's regions render, in one place. The
 // sentences come from the Spaces brief's copy section; a component imports them and
 // never spells them again.
 
@@ -30,7 +30,6 @@ export const COPY = {
   open: "Open",
   personal: "personal",
   shared: "shared",
-  creatingRow: "creating…",
 
   // The create door.
   create: "Create a space",
@@ -48,4 +47,32 @@ export const COPY = {
   panelEmpty: "No spaces yet. Apps create them on demand.",
   panelSignIn: "Sign in to manage your spaces.",
   loading: "Loading…",
+
+  // Settings.
+  settingsEyebrow: "/SETTINGS",
+  sectionFailed: "Couldn’t open this section.",
+  sharing: "Sharing",
+  privateSpace: "Private. Only you have access.",
+  convert: "Convert to shared…",
+  // SPACES_UI_SPEC R-SPACES-1a, word for word.
+  convertQuestion: (name: string) =>
+    `Convert “${name}” to shared? This can’t be undone. Even if you remove everyone, apps will keep treating its contents as shared. Apps using this space may restart. To keep a private copy, create a new private space and copy the files you want.`,
+  convertConfirm: "Convert to shared",
+  converting: "Converting…",
+  converted: "This space is shared.",
+  convertForbidden: "Only the owner can convert this space.",
+  convertFailed: "Couldn’t convert the space.",
+  apps: "Apps",
+  appsEyebrow: "/APPS",
+  appsHeading: "Apps that hold this space.",
+  appsLoading: "Loading apps…",
+  appsFailed: "Could not load the apps that hold this space.",
+  appsEmpty: "No apps hold this space.",
+  appMay: (app: string, access: "read" | "change") => `${app} may ${access}`,
+  revoke: "Revoke",
+  revoking: "Revoking…",
+  appRevoked: (app: string) => `Revoked access for ${app}.`,
+  appRevokeFailed: (app: string) => `Couldn’t revoke access for ${app}.`,
+  forbidden: "Not allowed.",
+  signedOut: "Sign in and try again.",
 } as const;

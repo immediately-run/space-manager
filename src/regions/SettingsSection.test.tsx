@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { GrantRecord, SpacesModeSpace } from "@immediately-run/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { COPY } from "../data/copy";
 import { doubles, live, push, refusal, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
@@ -48,22 +49,25 @@ describe("SettingsSection — Sharing", () => {
     expect(doubles.protocolRequest).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Convert to shared" }));
     expect(trigger).toHaveTextContent("Converting…");
+    expect(trigger).toHaveFocus();
     await user.click(trigger);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
     expect(doubles.protocolRequest).toHaveBeenCalledExactlyOnceWith(
       "protocol-spaces", "convertToShared", [{ spaceId: "s1", confirm: true }],
     );
     await act(async () => result.resolve({ ok: true }));
     expect(screen.getByRole("status")).toHaveTextContent("This space is shared.");
     expect(trigger).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Sharing" })).toHaveFocus();
   });
 
-  it("Cancel restores the box and moves focus back", async () => {
+  it.each(["{Enter}", "{Escape}"])("Cancel (%s) restores the box and moves focus back", async (key) => {
     const user = userEvent.setup();
     openSection(owner);
     const trigger = screen.getByRole("button", { name: "Convert to shared…" });
     await user.click(trigger);
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
-    await user.keyboard("{Enter}");
+    await user.keyboard(key);
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute("aria-disabled", "false");
@@ -76,14 +80,82 @@ describe("SettingsSection — Sharing", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("explains a forbidden conversion and leaves the trigger available", async () => {
-    const user = userEvent.setup();
-    doubles.protocolRequest.mockRejectedValue(refusal("forbidden"));
-    openSection(owner);
+  const confirmConversion = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole("button", { name: "Convert to shared…" }));
     await user.click(screen.getByRole("button", { name: "Convert to shared" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Only the owner can convert this space.");
+  };
+  const show = (space: SpacesModeSpace, section?: string) =>
+    push({ mode: { route: { spaceId: space.id, activity: "settings", section }, space } });
+
+  it.each([["forbidden", COPY.convertForbidden], ["unknown", COPY.convertFailed]])(
+    "says why a conversion failed (%s), keeps focus, and drops the reason on the next try",
+    async (code, line) => {
+      const user = userEvent.setup();
+      doubles.protocolRequest.mockRejectedValue(refusal(code));
+      openSection(owner);
+      await confirmConversion(user);
+      expect(screen.getByRole("status")).toHaveTextContent(line);
+      const trigger = screen.getByRole("button", { name: "Convert to shared…" });
+      expect(trigger).toHaveAttribute("aria-disabled", "false");
+      expect(trigger).toHaveFocus();
+      const section = screen.getByRole("region", { name: "Sharing" });
+      expect(section).toHaveTextContent(line);
+      await user.click(trigger);
+      expect(section).not.toHaveTextContent(line);
+    },
+  );
+
+  it("a conversion the host's own dialog cancelled leaves the space private, with no error", async () => {
+    const user = userEvent.setup();
+    doubles.protocolRequest.mockRejectedValue(refusal("cancelled"));
+    openSection(owner);
+    await confirmConversion(user);
+    const trigger = screen.getByRole("button", { name: "Convert to shared…" });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByText(COPY.convertFailed)).not.toBeInTheDocument();
+  });
+
+  it("a conversion keeps running, and is announced, while another section is open", async () => {
+    const user = userEvent.setup();
+    const result = pending<unknown>();
+    doubles.protocolRequest.mockReturnValue(result.promise);
+    openSection(owner);
+    await confirmConversion(user);
+    await show(owner, "apps");
+    await show(owner, "sharing");
+    const trigger = screen.getByRole("button", { name: "Converting…" });
+    await user.click(trigger);
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    await show(owner, "apps");
+    await act(async () => result.resolve({ ok: true }));
+    expect(screen.getByRole("status")).toHaveTextContent(COPY.converted);
+    await show(owner, "sharing");
+    expect(screen.getByRole("region", { name: "Sharing" })).toHaveTextContent(COPY.converted);
+    expect(doubles.protocolRequest).toHaveBeenCalledOnce();
+  });
+
+  it("a conversion belongs to its space: another private space stays private and hears nothing of it", async () => {
+    const user = userEvent.setup();
+    const result = pending<unknown>();
+    doubles.protocolRequest.mockReturnValue(result.promise);
+    openSection(owner);
+    await confirmConversion(user);
+    await show({ ...owner, id: "s2", name: "Diary" });
     expect(screen.getByRole("button", { name: "Convert to shared…" })).toHaveAttribute("aria-disabled", "false");
+    await act(async () => result.resolve({ ok: true }));
+    expect(screen.getByRole("status")).not.toHaveTextContent(COPY.converted);
+    expect(screen.getByText(COPY.privateSpace)).toBeInTheDocument();
+    await show(owner);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Sharing" })).toHaveTextContent(COPY.converted);
+  });
+
+  it("a confirmation left open for one space is not open for the next", async () => {
+    openSection(owner);
+    await userEvent.click(screen.getByRole("button", { name: "Convert to shared…" }));
+    await show({ ...owner, id: "s2", name: "Diary" });
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 });
 
@@ -98,30 +170,87 @@ describe("SettingsSection — Apps", () => {
     expect(row).toHaveTextContent("acme/notes may read · drafts/");
     expect(otherRow).toHaveTextContent("acme/edit may change");
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    await user.click(within(row).getByRole("button", { name: "Revoke" }));
+    await user.click(within(row).getByRole("button", { name: /^Revoke/ }));
     expect(doubles.revokeGrant).toHaveBeenCalledExactlyOnceWith("github__acme__notes", "s1");
     expect(screen.getAllByRole("listitem")).toEqual([row, otherRow]);
     expect(row).toHaveAttribute("aria-busy", "true");
-    expect(row).toHaveTextContent("Revoking…");
-    expect(row).not.toHaveTextContent("acme/notes may read");
+    const button = within(row).getByRole("button", { name: "Revoking… acme/notes may read · drafts/" });
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(doubles.revokeGrant).toHaveBeenCalledOnce();
+    doubles.listGrants.mockResolvedValue(grants.slice(1));
     await act(async () => result.resolve());
     expect(screen.getAllByRole("listitem")).toEqual([otherRow]);
+    expect(within(otherRow).getByRole("button", { name: "Revoke acme/edit may change" })).toHaveFocus();
     expect(screen.getByRole("status")).toHaveTextContent("Revoked access for acme/notes.");
   });
 
-  it("restores a failed revoke in its place with the reason and announces it", async () => {
+  it.each([
+    ["forbidden", "Couldn’t revoke access for acme/notes. Not allowed."],
+    ["auth-required", "Couldn’t revoke access for acme/notes. Sign in and try again."],
+    ["not-found", "Couldn’t revoke access for acme/notes."],
+  ])("restores a failed revoke in its place with the reason, in words (%s)", async (code, line) => {
     const result = pending<void>();
     doubles.revokeGrant.mockReturnValue(result.promise);
     openSection(owner, "apps");
     const [row] = await screen.findAllByRole("listitem");
-    await userEvent.click(within(row).getByRole("button", { name: "Revoke" }));
-    await act(async () => result.reject(new Error("Access changed.")));
+    await userEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+    await act(async () => result.reject(refusal(code)));
     expect(screen.getAllByRole("listitem")[0]).toBe(row);
     expect(row).not.toHaveAttribute("aria-busy");
     expect(row).toHaveTextContent("acme/notes may read");
-    expect(row).toHaveTextContent("Access changed.");
-    expect(within(row).getByRole("button", { name: "Revoke" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Access changed.");
+    expect(within(row).getByText(line)).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /^Revoke/ })).toHaveFocus();
+    expect(screen.getByRole("status").textContent).toBe(line);
+  });
+
+  it("drops the grants the host took back with the revoked app, and lands on the heading when none is left", async () => {
+    openSection(owner, "apps");
+    const [row] = await screen.findAllByRole("listitem");
+    // acme/notes had passed its access on to acme/edit.
+    doubles.listGrants.mockResolvedValue([grants[2]]);
+    await userEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+    expect(await screen.findByText(COPY.appsEmpty)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: COPY.appsHeading })).toHaveFocus();
+  });
+
+  it("shows an app again if a later list still has it", async () => {
+    openSection(owner, "apps");
+    const [row] = await screen.findAllByRole("listitem");
+    const later = pending<GrantRecord[]>();
+    doubles.listGrants.mockReturnValue(later.promise);
+    await userEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    await act(async () => later.resolve(grants));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("does not take focus from a reader who has moved on", async () => {
+    const user = userEvent.setup();
+    const result = pending<void>();
+    doubles.revokeGrant.mockReturnValue(result.promise);
+    openSection(owner, "apps");
+    const [row, otherRow] = await screen.findAllByRole("listitem");
+    await user.click(within(row).getByRole("button", { name: /^Revoke/ }));
+    await user.click(screen.getByRole("heading", { name: COPY.appsHeading }));
+    await act(async () => result.resolve());
+    expect(row).not.toBeInTheDocument();
+    expect(within(otherRow).getByRole("button")).not.toHaveFocus();
+  });
+
+  it("a revoke keeps running, and is announced, while another section is open", async () => {
+    const result = pending<void>();
+    doubles.revokeGrant.mockReturnValue(result.promise);
+    openSection(owner, "apps");
+    const [row] = await screen.findAllByRole("listitem");
+    await userEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
+    const at = (section: string) => push({ mode: { route: { spaceId: "s1", activity: "settings", section }, space: owner } });
+    await at("sharing");
+    await at("apps");
+    expect((await screen.findAllByRole("listitem"))[0]).toHaveTextContent("Revoking…");
+    await at("sharing");
+    await act(async () => result.resolve());
+    expect(screen.getByRole("status")).toHaveTextContent("Revoked access for acme/notes.");
   });
 
   it("settles all rows for the revoked app in this space but keeps other apps", async () => {
@@ -129,15 +258,16 @@ describe("SettingsSection — Apps", () => {
     openSection(owner, "apps");
     const [row] = await screen.findAllByRole("listitem");
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    await userEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    doubles.listGrants.mockResolvedValue([grants[1]]);
+    await userEvent.click(within(row).getByRole("button", { name: /^Revoke/ }));
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("listitem")).toHaveTextContent("acme/edit may change");
   });
 
-  it("shows the grants to a non-owner without Revoke", async () => {
-    openSection(reader, "apps");
+  it.each(["reader", "writer"] as const)("shows the grants to a %s without Revoke", async (role) => {
+    openSection({ ...reader, role }, "apps");
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Revoke/ })).not.toBeInTheDocument();
   });
 
   it("reports a listGrants rejection instead of an empty list", async () => {

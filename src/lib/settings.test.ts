@@ -1,6 +1,6 @@
 import type { GrantRecord } from "@immediately-run/sdk";
 import { describe, expect, it } from "vitest";
-import { grantRowLabel, grantsForSpace, resolveSection, visibleSections } from "./settings";
+import { grantRowLabel, grantRows, grantsForSpace, resolveSection, visibleSections } from "./settings";
 
 describe("settings", () => {
   it("hides Sharing on inconsistent private/non-owner input", () => {
@@ -13,6 +13,18 @@ describe("settings", () => {
     expect(resolveSection(undefined, visible)?.id).toBe("sharing");
     expect(resolveSection("apps", visible)?.id).toBe("apps");
     expect(resolveSection("danger", [])).toBeUndefined();
+  });
+
+  it("tells two programs of one repository apart", () => {
+    const grant: GrantRecord = { appKey: "github__acme__notes", spaceId: "s1", mountId: "m1", mode: "ro" };
+    expect(grantRowLabel({ ...grant, appKey: "github__acme__notes__viewer%5F2" })).toBe("acme/notes · viewer_2 may read");
+    expect(grantRowLabel(grant)).toBe("acme/notes may read");
+  });
+
+  it("keeps every row its own key, also for two records that say the same", () => {
+    const grant: GrantRecord = { appKey: "github__acme__notes", spaceId: "s1", mountId: "m1", mode: "ro" };
+    const keys = grantRows([grant, grant, { ...grant, subtree: "a/" }], {}, 0).map(({ key }) => key);
+    expect(new Set(keys).size).toBe(3);
   });
 
   it("filters SDK grant records by spaceId and labels their access modes", () => {
