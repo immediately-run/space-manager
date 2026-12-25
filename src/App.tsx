@@ -7,6 +7,8 @@ import { viewForRegion } from "./lib/regions";
 import Inventory from "./regions/Inventory";
 import Launcher from "./regions/Launcher";
 import PanelSpaces from "./regions/PanelSpaces";
+import People from "./regions/People";
+import MemberPane from "./regions/Member";
 import SettingsSection from "./regions/SettingsSection";
 import SettingsSections from "./regions/SettingsSections";
 
@@ -14,6 +16,10 @@ function App() {
   switch (viewForRegion(useRegion())) {
     case "launcher":
       return <Launcher />;
+    case "people":
+      return <People />;
+    case "member":
+      return <MemberPane />;
     case "panel":
       return <PanelSpaces />;
     case "settingsSections":
