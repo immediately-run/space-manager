@@ -46,16 +46,18 @@ export default function Inventory() {
     ? state.spaces.find((space) => space.role === "owner" && kindOf(space) === "shared")?.spaceId
     : undefined);
 
-  const relistedFor = useRef<string | null>(null);
+  // The last reading made for a space that the route named and the list did not have.
+  const relist = useRef<{ spaceId: string | null }>({ spaceId: null });
   useEffect(() => {
-    if (!shouldRelist(state, selectedId, relistedFor.current)) return;
-    relistedFor.current = selectedId;
+    if (!shouldRelist(state, selectedId, relist.current.spaceId)) return;
+    const mine = (relist.current = { spaceId: selectedId });
     const run = async () => {
       const answer = await reload();
       if (answer?.status === "ready") return retract(COPY.listFailed);
       // Not read, so selecting the space again asks again. A failure changes neither the list
-      // nor the route, so it does not start another reading by itself.
-      relistedFor.current = null;
+      // nor the route, so it does not start another reading by itself. If the reader has gone
+      // elsewhere meanwhile, the note belongs to a newer reading.
+      if (relist.current === mine) relist.current = { spaceId: null };
       if (answer?.status === "failed") announce(COPY.listFailed);
     };
     void run();

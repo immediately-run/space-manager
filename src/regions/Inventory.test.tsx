@@ -235,10 +235,39 @@ describe("Inventory", () => {
     await userEvent.click(screen.getByRole("button", { name: COPY.removal.leave.label }));
     await waitFor(() => expect(doubles.listAllSpaces).toHaveBeenCalledTimes(3));
     await act(async () => relist.resolve(spaces));
+    // The reading that was replaced says nothing.
+    expect(screen.getByRole("status")).toHaveTextContent("You left Finance team.");
 
     await push({ mode: mode("s-str") });
     await push({ mode: mode("s-new") });
     await waitFor(() => expect(doubles.listAllSpaces).toHaveBeenCalledTimes(4));
+  });
+
+  it.each([
+    ["another space", ["s-x", "s-y"]],
+    ["another space and back", ["s-x", "s-y", "s-x"]],
+  ])("reads once for each time a space is selected, also when it is %s while the panel is reading", async (_, path) => {
+    doubles.listAllSpaces.mockResolvedValueOnce(spaces);
+    const readings = path.map(() => pending<SpaceInfo[]>());
+    for (const { promise } of readings) doubles.listAllSpaces.mockReturnValueOnce(promise);
+    render(<Inventory />);
+    await screen.findByRole("listbox");
+    for (const spaceId of path) await push({ mode: mode(spaceId) });
+    for (const { resolve } of readings) await act(async () => resolve(spaces));
+    expect(doubles.listAllSpaces).toHaveBeenCalledTimes(1 + path.length);
+  });
+
+  it("a reading that succeeds leaves the line of something else alone", async () => {
+    const relist = pending<SpaceInfo[]>();
+    doubles.listAllSpaces.mockResolvedValueOnce(spaces).mockReturnValueOnce(relist.promise);
+    doubles.navigateSpaces.mockRejectedValue(refusal("invalid"));
+    render(<Inventory />);
+    await screen.findByRole("listbox");
+    await push({ mode: mode("s-new") });
+    await userEvent.click(screen.getByRole("option", { name: /Finance team/ }));
+    expect(screen.getByRole("status")).toHaveTextContent(COPY.openFailed);
+    await act(async () => relist.resolve(spaces));
+    expect(screen.getByRole("status")).toHaveTextContent(COPY.openFailed);
   });
 
   it("marks the active option only while the listbox has focus", async () => {
