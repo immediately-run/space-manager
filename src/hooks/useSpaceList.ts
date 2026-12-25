@@ -23,7 +23,8 @@ export interface SpaceList {
   /** The last settle, for the region's `role="status"`. */
   announcement: { message: string; sequence: number };
   announce: (message: string) => void;
-  reload: () => Promise<void>;
+  /** Resolves to what the host answered, or to null when a newer request took this one's place. */
+  reload: () => Promise<ListState | null>;
   /** Creates a space; resolves to the new space's id, or null when none settled. */
   create: (kind: SpaceKind) => Promise<string | null>;
   /** Asks the host to move; a refusal is logged and `failLine` is announced. */
@@ -57,9 +58,11 @@ export function useSpaceList(): SpaceList {
       // logged so the cause is not lost.
       if (next.status !== "refused") console.error("space-manager: listAllSpaces failed", e);
     }
-    if (seq !== latestLoad.current) return;
+    if (seq !== latestLoad.current) return null;
     loading.current = false;
-    setState(next);
+    // An older list is still the best one there is when a later reading fails.
+    setState((s) => (next.status === "failed" && s.status === "ready" ? s : next));
+    return next;
   }, []);
 
   useEffect(() => {
@@ -67,6 +70,16 @@ export function useSpaceList(): SpaceList {
       await reload();
     };
     void run();
+  }, [reload]);
+
+  const settle = useCallback((space: InventorySpace, present: boolean) => {
+    setState((s) => {
+      if (s.status !== "ready") return s;
+      const others = s.spaces.filter((other) => other.spaceId !== space.spaceId);
+      return { status: "ready", spaces: present ? [...others, space] : others };
+    });
+    // A list already on its way may have been read before the write.
+    if (loading.current) void reload();
   }, [reload]);
 
   const create = async (kind: SpaceKind): Promise<string | null> => {
@@ -80,7 +93,7 @@ export function useSpaceList(): SpaceList {
       const space = settledSpace(mount, kind);
       if (space && current.current.status === "ready") {
         // The create's own answer is the new row; no list round-trip.
-        setState((s) => (s.status === "ready" ? { status: "ready", spaces: [...s.spaces, space] } : s));
+        settle(space, true);
       } else {
         // No id to build the row from, or no settled list to add it to: ask again.
         await reload();
@@ -98,16 +111,6 @@ export function useSpaceList(): SpaceList {
       setPendingKind(null);
     }
   };
-
-  const settle = useCallback((space: InventorySpace, present: boolean) => {
-    setState((s) => {
-      if (s.status !== "ready") return s;
-      const others = s.spaces.filter((other) => other.spaceId !== space.spaceId);
-      return { status: "ready", spaces: present ? [...others, space] : others };
-    });
-    // A list already on its way may have been read before the write.
-    if (loading.current) void reload();
-  }, [reload]);
 
   const navigate = (target: SpacesTarget, failLine: string) => {
     navigateSpaces(target).catch((e: unknown) => {

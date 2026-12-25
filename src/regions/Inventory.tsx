@@ -81,7 +81,8 @@ export default function Inventory() {
         console.error("space-manager: navigateSpaces refused", e);
       });
     }
-    if ((await lifecycle.remove(action, spaceId, space)) || !wasSelected || opened.current !== openedBefore) return;
+    const outcome = await lifecycle.remove(action, spaceId, space);
+    if (outcome !== "refused" || !wasSelected || opened.current !== openedBefore) return;
     // The space is still there, so it opens again, unless the reader has gone elsewhere. The
     // route may not have given it up yet.
     const now = latestRoute.current;

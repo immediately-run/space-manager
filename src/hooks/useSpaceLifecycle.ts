@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { deleteSpace, leaveSpace, restoreSpace } from "@immediately-run/sdk";
 import { COPY, UNDO_WINDOW_MS } from "../data/copy";
 import { codeOf, spaceName } from "../lib/display";
-import { lifecycleFailure, type Lifecycle, type Lifecycles, type Removal } from "../lib/lifecycle";
+import { lifecycleFailure, removalOutcome, type Lifecycle, type Lifecycles, type Removal, type RemovalOutcome } from "../lib/lifecycle";
 
 export interface SpaceLifecycle<T> {
   entries: Lifecycles<T>;
-  /** Resolves to whether the host did it. */
-  remove: (action: Removal, id: string, space: T) => Promise<boolean>;
+  remove: (action: Removal, id: string, space: T) => Promise<RemovalOutcome>;
   undo: (id: string, space: T) => Promise<void>;
 }
 
@@ -37,15 +36,16 @@ export function useSpaceLifecycle<T extends { name?: string }>(
     }, UNDO_WINDOW_MS));
   };
 
-  const remove = async (action: Removal, id: string, space: T) => {
+  const remove = async (action: Removal, id: string, space: T): Promise<RemovalOutcome> => {
     set(id, { status: "pending", action, space });
     try {
       await VERBS[action](id);
     } catch (e) {
-      const line = lifecycleFailure(action, codeOf(e));
+      const code = codeOf(e);
+      const line = lifecycleFailure(action, code);
       set(id, line === null ? undefined : { status: "failed", line });
       if (line !== null) announce(id, line);
-      return false;
+      return removalOutcome(code);
     }
     if (action === "delete") {
       openUndo(id, space);
@@ -56,7 +56,7 @@ export function useSpaceLifecycle<T extends { name?: string }>(
       onSettled?.(id, space, false);
       announce(id, line);
     }
-    return true;
+    return "done";
   };
 
   const undo = async (id: string, space: T) => {

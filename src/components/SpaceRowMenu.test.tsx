@@ -175,10 +175,18 @@ describe("Leave", () => {
       return (code: string) => act(async () => result.reject(refusal(code)));
     };
 
-    it.each(["forbidden", "cancelled"])("goes back to it (%s)", async (code) => {
+    it.each(["forbidden", "owner-lockout", "auth-required", "cancelled"])("goes back to it (%s)", async (code) => {
       const answer = await leaving();
       await answer(code);
       expect(doubles.navigateSpaces).toHaveBeenCalledExactlyOnceWith(back);
+    });
+
+    // The host may still take the space away, and the whole mode with it if it were open.
+    it.each(["timeout", "unknown", "not-found"])("stays out of it when the answer does not say that it is still there (%s)", async (code) => {
+      const answer = await leaving();
+      await answer(code);
+      expect(doubles.navigateSpaces).not.toHaveBeenCalled();
+      expect(screen.getAllByText(COPY.lifecycleFailed.leave)).not.toHaveLength(0);
     });
 
     it("goes back even if the answer came before the route had moved", async () => {

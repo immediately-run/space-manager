@@ -17,7 +17,7 @@ import "./Launcher.css";
 export default function Launcher() {
   const selected = useSpacesMode()?.route.spaceId ?? null;
   const list = useSpaceList();
-  useRelistOnExit(selected, list);
+  useRelistOnExit(selected, list.reload);
   const onCreate = async (kind: SpaceKind) => {
     const id = await list.create(kind);
     if (id !== null) list.navigate({ spaceId: id, activity: "spaces" }, COPY.openFailed);
