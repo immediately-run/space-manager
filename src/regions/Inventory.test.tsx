@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Invite, SpaceInfo, SpacesModeState } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
 import type { InventorySpace } from "../lib/inventory";
-import { doubles, push, refusal, resetDoubles } from "../test/sdkDouble";
+import { doubles, pending, push, refusal, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
 
@@ -184,6 +184,61 @@ describe("Inventory", () => {
     // The second answer still lacks it; the panel does not ask again.
     await act(async () => {});
     expect(doubles.listAllSpaces).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that a re-list failed, keeps the rows, and reads again when the space is selected again", async () => {
+    const created: InventorySpace = { spaceId: "s-new", name: "New one", role: "owner", kind: "personal" };
+    doubles.listAllSpaces
+      .mockResolvedValueOnce(spaces)
+      .mockRejectedValueOnce(refusal("unavailable"))
+      .mockResolvedValue([...spaces, created]);
+    render(<Inventory />);
+    await screen.findByRole("listbox");
+    await push({ mode: mode("s-new") });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(COPY.listFailed));
+    expect(options()).toHaveLength(3);
+
+    await push({ mode: mode("s-fin") });
+    expect(doubles.listAllSpaces).toHaveBeenCalledTimes(2);
+    await push({ mode: mode("s-new") });
+    expect(await screen.findByRole("option", { name: /New one/ })).toHaveAttribute("aria-selected", "true");
+    expect(doubles.listAllSpaces).toHaveBeenCalledTimes(3);
+    // The list did load this time, so the line no longer says otherwise.
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("asks a host that keeps failing once for each time the space is selected", async () => {
+    doubles.listAllSpaces.mockResolvedValueOnce(spaces).mockRejectedValue(refusal("unavailable"));
+    render(<Inventory />);
+    await screen.findByRole("listbox");
+    for (const calls of [2, 3]) {
+      await push({ mode: mode("s-new") });
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(doubles.listAllSpaces).toHaveBeenCalledTimes(calls);
+      await push({ mode: mode("s-fin") });
+    }
+  });
+
+  it("reads again after a failure of the reading that took a re-list's place", async () => {
+    const relist = pending<SpaceInfo[]>();
+    doubles.listAllSpaces
+      .mockResolvedValueOnce(spaces)
+      .mockReturnValueOnce(relist.promise)
+      .mockRejectedValueOnce(refusal("unavailable"))
+      .mockResolvedValue(spaces);
+    render(<Inventory />);
+    await screen.findByRole("listbox");
+    await push({ mode: mode("s-new") });
+    // Leaving a space while the list is on its way makes the panel ask for it anew.
+    await userEvent.click(screen.getByRole("button", { name: COPY.spaceActions("Finance team") }));
+    await userEvent.click(screen.getByRole("menuitem", { name: COPY.removal.leave.label }));
+    await userEvent.click(screen.getByRole("button", { name: COPY.removal.leave.label }));
+    await waitFor(() => expect(doubles.listAllSpaces).toHaveBeenCalledTimes(3));
+    await act(async () => relist.resolve(spaces));
+
+    await push({ mode: mode("s-str") });
+    await push({ mode: mode("s-new") });
+    await waitFor(() => expect(doubles.listAllSpaces).toHaveBeenCalledTimes(4));
   });
 
   it("marks the active option only while the listbox has focus", async () => {

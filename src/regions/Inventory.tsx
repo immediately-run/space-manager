@@ -32,7 +32,7 @@ export default function Inventory() {
   // shows a row's Open pill.
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
-  const { state, reload, navigate } = list;
+  const { state, reload, navigate, announce, retract } = list;
   const lifecycle = useSpaceLifecycle<InventorySpace>(
     (_, line) => list.announce(line),
     (_, space, present) => list.settle(space, present),
@@ -51,10 +51,15 @@ export default function Inventory() {
     if (!shouldRelist(state, selectedId, relistedFor.current)) return;
     relistedFor.current = selectedId;
     const run = async () => {
-      await reload();
+      const answer = await reload();
+      if (answer?.status === "ready") return retract(COPY.listFailed);
+      // Not read, so selecting the space again asks again. A failure changes neither the list
+      // nor the route, so it does not start another reading by itself.
+      relistedFor.current = null;
+      if (answer?.status === "failed") announce(COPY.listFailed);
     };
     void run();
-  }, [state, selectedId, reload]);
+  }, [state, selectedId, reload, announce, retract]);
 
   const latestRoute = useRef(route);
   useEffect(() => {

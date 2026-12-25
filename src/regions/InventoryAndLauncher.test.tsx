@@ -150,6 +150,18 @@ it("counts a space once when a reading brings it before the create has answered"
   expect(screen.getByText("3 spaces.")).toBeInTheDocument();
 });
 
+it("counts a new space when a reading that began before the create ends without it", async () => {
+  const early = pending<InventorySpace[]>();
+  render(<Launcher />);
+  await wait(0);
+  doubles.listAllSpaces.mockReturnValueOnce(early.promise).mockResolvedValue([mine, finance, { ...mine, spaceId: "s-new" }]);
+  await push({ mode: at(null) });
+  await wait(RELIST_AT_MS[0]);
+  await click("button", COPY.create);
+  await act(async () => early.resolve([mine, finance]));
+  expect(screen.getByText("3 spaces.")).toBeInTheDocument();
+});
+
 it("reads nothing when a space opens, and stops when another one does", async () => {
   await open();
   doubles.listAllSpaces.mockClear();
