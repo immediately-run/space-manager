@@ -6,6 +6,7 @@
 // which stays mounted so the create's settle is still announced after the door yields.
 import { useSpacesMode } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
+import { useRelistOnExit } from "../hooks/useRelistOnExit";
 import { useSpaceList, type SpaceList } from "../hooks/useSpaceList";
 import { launcherLines, spaceCountLine, type SpaceKind } from "../lib/inventory";
 import CreateSpaceDoor from "../components/CreateSpaceDoor";
@@ -16,6 +17,7 @@ import "./Launcher.css";
 export default function Launcher() {
   const selected = useSpacesMode()?.route.spaceId ?? null;
   const list = useSpaceList();
+  useRelistOnExit(selected, list);
   const onCreate = async (kind: SpaceKind) => {
     const id = await list.create(kind);
     if (id !== null) list.navigate({ spaceId: id, activity: "spaces" }, COPY.openFailed);

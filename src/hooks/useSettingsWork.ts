@@ -86,7 +86,10 @@ export function useSettingsWork(space: SpacesModeSpace | null | undefined, annou
   };
 
   const renamed = space ? names[space.id] : undefined;
-  const name = renamed && renamed.over === space?.name ? renamed.name : space?.name ?? "";
+  const standsIn = renamed !== undefined && renamed.over === space?.name;
+  // Forgotten at once, or it would stand in again if the space ever got its old name back.
+  if (space && renamed && !standsIn) setNames((prev) => ({ ...prev, [space.id]: undefined }));
+  const name = standsIn ? renamed.name : space?.name ?? "";
 
   const rename = async (name: string) => {
     if (!space) return false;

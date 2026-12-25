@@ -75,6 +75,16 @@ it("keeps the new name over the host's old one, through a second rename, until t
   expect(field()).toHaveValue("Renamed elsewhere");
 });
 
+it("shows the old name when the host pushes it back after the new one", async () => {
+  render(<SettingsSection />);
+  await retype("Second");
+  await userEvent.keyboard("{Enter}");
+  await push({ mode: at({ ...space, name: "Second" }) });
+  await push({ mode: at(space) });
+  expect(heading()).toHaveTextContent("Notes");
+  expect(field()).toHaveValue("Notes");
+});
+
 it.each([
   ["", COPY.nameEmpty],
   ["x".repeat(MAX_SPACE_NAME_LENGTH + 1), COPY.nameTooLong(MAX_SPACE_NAME_LENGTH)],
