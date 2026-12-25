@@ -16,13 +16,13 @@
     "verify": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
-    "@immediately-run/platform-constants": "0.24.0",
     "@immediately-run/sdk": "0.74.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@immediately-run/platform-constants": "0.24.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
