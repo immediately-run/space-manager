@@ -3,7 +3,7 @@ import { listGrants, type GrantRecord, type SpacesModeSpace } from "@immediately
 import { COPY } from "../../data/copy";
 import { useFocusFallback } from "../../hooks/useFocusFallback";
 import type { SettingsWork } from "../../hooks/useSettingsWork";
-import { grantRowLabel, grantRows, grantsForSpace } from "../../lib/settings";
+import { grantRows, grantRuleLabel, grantRules, grantsForSpace } from "../../lib/settings";
 
 type GrantList = { status: "loading" | "failed" } | { status: "ready"; grants: GrantRecord[]; loadedAt: number };
 
@@ -49,7 +49,13 @@ export default function AppsSection({ space, work }: { space: SpacesModeSpace; w
             return (
               <li key={key} data-place={place} aria-busy={pending || undefined}>
                 <div className="settings-grant">
-                  <span id={`${id}-app`}>{grantRowLabel(grant)}{grant.subtree && <> · <code>{grant.subtree}</code></>}</span>
+                  <div id={`${id}-app`}>
+                    {grantRules(grant).map((rule) => (
+                      <div key={rule.subtree}>
+                        {grantRuleLabel(grant.appKey, rule)}{rule.subtree !== "/" && <> · <code>{rule.subtree}</code></>}
+                      </div>
+                    ))}
+                  </div>
                   {space.role === "owner" && (
                     <button type="button" className="btn-ghost" id={`${id}-revoke`} aria-labelledby={`${id}-revoke ${id}-app`}
                       aria-disabled={pending} onClick={() => { if (!pending) void revoke(grant.appKey, space.id); }}>

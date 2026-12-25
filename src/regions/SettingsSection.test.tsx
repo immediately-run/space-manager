@@ -252,6 +252,26 @@ describe("SettingsSection — Apps", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Revoked access for acme/notes.");
   });
 
+  it("shows every rule of a grant in its one row, with one Revoke", async () => {
+    // `subtree` and `mode` are the host's copy of the first rule.
+    const rules = [{ subtree: "/a", mode: "ro" }, { subtree: "/b", mode: "rw" }];
+    const whole = [{ subtree: "/", mode: "ro" }];
+    doubles.listGrants.mockResolvedValue([
+      { ...grants[0], subtree: "/a", rules } as GrantRecord,
+      { ...grants[1], subtree: "/", mode: "ro", rules: whole } as GrantRecord,
+    ]);
+    openSection(owner, "apps");
+    const [row, otherRow] = await screen.findAllByRole("listitem");
+    expect(within(row).getAllByText(/^acme\/notes may/).map((line) => line.textContent)).toEqual([
+      "acme/notes may read · /a",
+      "acme/notes may change · /b",
+    ]);
+    expect(within(row).getByRole("button")).toHaveAccessibleName(
+      "Revoke acme/notes may read · /a acme/notes may change · /b",
+    );
+    expect(within(otherRow).getByRole("button")).toHaveAccessibleName("Revoke acme/edit may read");
+  });
+
   it("settles all rows for the revoked app in this space but keeps other apps", async () => {
     doubles.listGrants.mockResolvedValue([...grants, { ...grants[0], subtree: "archive/" }]);
     openSection(owner, "apps");
