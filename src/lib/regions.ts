@@ -5,10 +5,11 @@ export const REGION = {
   inventory: "panel.spaces.inventory",
   launcher: "mainpane.spaces.launcher",
   panel: "panel.spaces",
-  page: "page.spaces",
+  settingsSections: "panel.spaces.settings",
+  settingsSection: "mainpane.spaces.section",
 } as const;
 
-export type RegionView = "inventory" | "launcher" | "panel" | "page";
+export type RegionView = keyof typeof REGION;
 
 /**
  * The view for a region. `null` (plain `vite dev`, or a host that does not report the
@@ -20,8 +21,10 @@ export function viewForRegion(region: string | null): RegionView {
       return "launcher";
     case REGION.panel:
       return "panel";
-    case REGION.page:
-      return "page";
+    case REGION.settingsSections:
+      return "settingsSections";
+    case REGION.settingsSection:
+      return "settingsSection";
     default:
       return "inventory";
   }

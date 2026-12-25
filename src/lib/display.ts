@@ -7,11 +7,18 @@ import { COPY } from "../data/copy";
 /** `user:<uid>` → `<uid>`. */
 export const uidOf = (principal: string): string => principal.replace(/^user:/, "");
 
-/** appKey = enc(provider)__enc(namespace)__enc(repository) → `namespace/repository`. */
+export const codeOf = (e: unknown): string | undefined => {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : undefined;
+};
+
+/** appKey = enc(provider)__enc(namespace)__enc(repository), then __enc(program) for a program
+ *  other than the repository's default → `namespace/repository`, or `namespace/repository · program`. */
 export const decodeApp = (appKey: string): string => {
   try {
-    const [, ns, repo] = appKey.split("__").map(decodeURIComponent);
-    return ns && repo ? `${ns}/${repo}` : appKey;
+    const [, ns, repo, program] = appKey.split("__").map(decodeURIComponent);
+    if (!ns || !repo) return appKey;
+    return program ? `${ns}/${repo} · ${program}` : `${ns}/${repo}`;
   } catch {
     // A malformed percent-escape: show the raw key rather than nothing.
     return appKey;

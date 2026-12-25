@@ -2,7 +2,7 @@
 // the pending create, and listbox key movement. Components wire these; tests drive them.
 import type { SandboxMount, SpaceInfo } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
-import { spaceName } from "./display";
+import { codeOf, spaceName } from "./display";
 
 export type SpaceKind = "personal" | "shared";
 
@@ -66,11 +66,6 @@ export type ListState =
   | { status: "refused" }
   | { status: "auth-required" }
   | { status: "failed" };
-
-const codeOf = (e: unknown): string | undefined => {
-  const code = (e as { code?: unknown } | null)?.code;
-  return typeof code === "string" ? code : undefined;
-};
 
 /**
  * Maps a `listAllSpaces` rejection to a state. `forbidden` is a fork not yet consented

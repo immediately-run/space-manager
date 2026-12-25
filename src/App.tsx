@@ -7,15 +7,19 @@ import { viewForRegion } from "./lib/regions";
 import Inventory from "./regions/Inventory";
 import Launcher from "./regions/Launcher";
 import PanelSpaces from "./regions/PanelSpaces";
+import SettingsSection from "./regions/SettingsSection";
+import SettingsSections from "./regions/SettingsSections";
 
 function App() {
   switch (viewForRegion(useRegion())) {
     case "launcher":
       return <Launcher />;
     case "panel":
-      return <PanelSpaces fullTab={false} />;
-    case "page":
-      return <PanelSpaces fullTab />;
+      return <PanelSpaces />;
+    case "settingsSections":
+      return <SettingsSections />;
+    case "settingsSection":
+      return <SettingsSection />;
     case "inventory":
       return <Inventory />;
   }

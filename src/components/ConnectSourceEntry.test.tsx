@@ -4,10 +4,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { doubles, live, refusal, resetDoubles } from "../test/sdkDouble";
+import { answer, doubles, live, refuse, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
-vi.mock("@immediately-run/sdk/sandboxUtils", async () => (await import("../test/sdkDouble")).sandboxUtilsModule);
 
 import ConnectSourceEntry from "./ConnectSourceEntry";
 
@@ -15,7 +14,7 @@ const connect = () => userEvent.click(screen.getByRole("button", { name: "Connec
 
 beforeEach(() => {
   resetDoubles();
-  doubles.protocolRequest.mockResolvedValue({ id: "drive:folder-1" });
+  doubles.hostRequest.mockResolvedValue(answer({ id: "drive:folder-1" }));
 });
 
 describe("ConnectSourceEntry", () => {
@@ -24,13 +23,13 @@ describe("ConnectSourceEntry", () => {
     render(<ConnectSourceEntry onConnected={onConnected} />);
     await connect();
     await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
-    expect(doubles.protocolRequest).toHaveBeenCalledTimes(1);
-    expect(doubles.protocolRequest).toHaveBeenCalledWith("protocol-spaces", "connectSource", [{ scheme: "drive" }]);
+    expect(doubles.hostRequest).toHaveBeenCalledTimes(1);
+    expect(doubles.hostRequest).toHaveBeenCalledWith("spaces", "connectSource", [{ scheme: "drive" }]);
   });
 
   it("paints no authorization chrome of its own: a busy label and nothing else", async () => {
-    let resolve: (v: unknown) => void = () => {};
-    doubles.protocolRequest.mockReturnValue(new Promise((r) => (resolve = r)));
+    let resolve: (reply: ReturnType<typeof answer>) => void = () => {};
+    doubles.hostRequest.mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
 
@@ -38,11 +37,11 @@ describe("ConnectSourceEntry", () => {
     expect(screen.queryByText(/drive\.file/)).not.toBeInTheDocument();
     expect(screen.queryByText(/single-writer/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Read and write/ })).not.toBeInTheDocument();
-    await act(async () => resolve({}));
+    await act(async () => resolve(answer()));
   });
 
   it("treats `cancelled` as calm: the reader backed out, nothing failed", async () => {
-    doubles.protocolRequest.mockRejectedValue(refusal("cancelled"));
+    doubles.hostRequest.mockResolvedValue(refuse("cancelled"));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
     await waitFor(() => expect(screen.getByRole("button", { name: "Connect Google Drive" })).toBeEnabled());
@@ -50,14 +49,14 @@ describe("ConnectSourceEntry", () => {
   });
 
   it("says what to do when the Google connection needs re-authorizing", async () => {
-    doubles.protocolRequest.mockRejectedValue(refusal("google_reauth_required"));
+    doubles.hostRequest.mockResolvedValue(refuse("google_reauth_required"));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
     expect(await screen.findByText(/Reconnect Google in Settings/)).toBeInTheDocument();
   });
 
   it("says so plainly when the deployment has no Drive connector", async () => {
-    doubles.protocolRequest.mockRejectedValue(refusal("unsupported-scheme"));
+    doubles.hostRequest.mockResolvedValue(refuse("unsupported-scheme"));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
     expect(await screen.findByText(/isn’t available on this deployment/)).toBeInTheDocument();
