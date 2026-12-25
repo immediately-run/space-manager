@@ -1,7 +1,7 @@
 // The row menu inside the inventory it acts on: the row is what shows a write's result.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Member, SpacesModeState } from "@immediately-run/sdk";
+import type { Invite, Member, SpacesModeState } from "@immediately-run/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COPY, UNDO_WINDOW_MS } from "../data/copy";
 import type { InventorySpace } from "../lib/inventory";
@@ -14,6 +14,7 @@ import Inventory from "../regions/Inventory";
 const mine: InventorySpace = { spaceId: "s-eva", name: "Birthday", role: "owner", owner: "u-me", kind: "personal" };
 const finance: InventorySpace = { spaceId: "s-fin", name: "Finance", role: "writer", owner: "u-o", kind: "shared" };
 const coOwned: InventorySpace = { spaceId: "s-str", name: "Strategy", role: "owner", owner: "u-o", kind: "shared" };
+const invitation: Invite = { spaceId: "s-x", uid: "u-me", role: "reader", owner: "u-o", invitedBy: "u-o", name: "Theirs" };
 const mode = (spaceId: string | null): SpacesModeState => ({ route: { spaceId, activity: "spaces" }, space: null });
 
 beforeEach(() => {
@@ -75,6 +76,24 @@ describe("the menu", () => {
     expect(shown()).toEqual([]);
     act(() => screen.getByRole("listbox").focus());
     expect(shown()).toEqual(["Birthday"]);
+  });
+
+  it("only the active row's button is a tab stop, so Tab from the list goes to it and on past the rest", async () => {
+    live.invites = [invitation];
+    live.mode = mode("s-fin");
+    await open();
+    act(() => screen.getByRole("listbox").focus());
+    await userEvent.tab();
+    expect(trigger("Finance")).toHaveFocus();
+    await userEvent.tab();
+    expect(document.querySelector(".inv-invites")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole("listbox")).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.tab();
+    expect(trigger("Strategy")).toHaveFocus();
+    expect(trigger("Finance")).toHaveAttribute("tabindex", "-1");
   });
 });
 
@@ -140,6 +159,58 @@ describe("Leave", () => {
     await push({ mode: mode(null) });
     await confirm("Birthday", "delete");
     expect(doubles.navigateSpaces).toHaveBeenCalledOnce();
+  });
+
+  describe("when the host does not take the open space away", () => {
+    const back = { spaceId: "s-fin", activity: "spaces" };
+    /** Asks to leave the open Finance, and leaves the host's answer to the test. */
+    const leaving = async (pushed: SpacesModeState | null = mode(null)) => {
+      const result = pending<void>();
+      doubles.leaveSpace.mockReturnValue(result.promise);
+      live.mode = mode("s-fin");
+      await open();
+      await confirm("Finance", "leave");
+      if (pushed) await push({ mode: pushed });
+      doubles.navigateSpaces.mockClear();
+      return (code: string) => act(async () => result.reject(refusal(code)));
+    };
+
+    it.each(["forbidden", "cancelled"])("goes back to it (%s)", async (code) => {
+      const answer = await leaving();
+      await answer(code);
+      expect(doubles.navigateSpaces).toHaveBeenCalledExactlyOnceWith(back);
+    });
+
+    it("goes back even if the answer came before the route had moved", async () => {
+      const answer = await leaving(null);
+      await answer("cancelled");
+      expect(doubles.navigateSpaces).toHaveBeenCalledExactlyOnceWith(back);
+    });
+
+    it.each<[string, SpacesModeState]>([
+      ["another space", mode("s-eva")],
+      ["another activity", { route: { spaceId: null, activity: "inbox" }, space: null }],
+    ])("stays where the reader went meanwhile: %s", async (_, elsewhere) => {
+      const answer = await leaving();
+      await push({ mode: elsewhere });
+      await answer("forbidden");
+      expect(doubles.navigateSpaces).not.toHaveBeenCalled();
+    });
+
+    it("does not overrule a space the reader has asked for and the host has not opened yet", async () => {
+      const answer = await leaving();
+      await userEvent.click(screen.getByRole("option", { name: /Birthday/ }));
+      await answer("forbidden");
+      expect(doubles.navigateSpaces).toHaveBeenCalledExactlyOnceWith({ spaceId: "s-eva", activity: "spaces" });
+    });
+
+    it("opens nothing when the space was not the open one", async () => {
+      doubles.leaveSpace.mockRejectedValue(refusal("forbidden"));
+      live.mode = mode(null);
+      await open();
+      await confirm("Finance", "leave");
+      expect(doubles.navigateSpaces).not.toHaveBeenCalled();
+    });
   });
 });
 

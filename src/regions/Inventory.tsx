@@ -24,7 +24,8 @@ const SKELETON_ROWS = 4;
 export default function Inventory() {
   const list = useSpaceList();
   const invites = useInvites();
-  const selectedId = useSpacesMode()?.route.spaceId ?? null;
+  const route = useSpacesMode()?.route;
+  const selectedId = route?.spaceId ?? null;
   const baseId = useId();
   const [active, setActive] = useState<number | null>(null);
   // The active option is marked only while the listbox has focus; otherwise hover alone
@@ -55,20 +56,36 @@ export default function Inventory() {
     void run();
   }, [state, selectedId, reload]);
 
-  const go = (spaceId: string) => navigate({ spaceId, activity: "spaces" }, COPY.openFailed);
+  const latestRoute = useRef(route);
+  useEffect(() => {
+    latestRoute.current = route;
+  }, [route]);
+  // Counts what the reader asked to open, which the route shows only once the host agrees.
+  const opened = useRef(0);
+  const go = (spaceId: string) => {
+    opened.current++;
+    navigate({ spaceId, activity: "spaces" }, COPY.openFailed);
+  };
 
   if (state.status === "auth-required") return null;
   if (state.status === "refused") return <p className="inv-refused">{COPY.listRefused}</p>;
 
-  const remove = (action: Removal, space: InventorySpace) => {
+  const remove = async (action: Removal, space: InventorySpace) => {
+    const { spaceId } = space;
+    const wasSelected = spaceId === selectedId;
+    const openedBefore = opened.current;
     // The host takes the whole mode down when the selected space goes, and Undo with it, so
     // the selection is given up before the host is asked.
-    if (space.spaceId === selectedId) {
+    if (wasSelected) {
       navigateSpaces({ spaceId: null, activity: "spaces" }).catch((e: unknown) => {
         console.error("space-manager: navigateSpaces refused", e);
       });
     }
-    void lifecycle.remove(action, space.spaceId, space);
+    if ((await lifecycle.remove(action, spaceId, space)) || !wasSelected || opened.current !== openedBefore) return;
+    // The space is still there, so it opens again, unless the reader has gone elsewhere. The
+    // route may not have given it up yet.
+    const now = latestRoute.current;
+    if (now?.activity === "spaces" && (now.spaceId === null || now.spaceId === spaceId)) go(spaceId);
   };
 
   const entryOf = (space: InventorySpace) => lifecycle.entries[space.spaceId];
@@ -159,7 +176,8 @@ export default function Inventory() {
               lifecycle={entryOf(space)}
               shown={space.spaceId === hovered || (focused && space === spaces[activeIndex])}
               style={line(space)}
-              onRemove={(action) => remove(action, space)}
+              active={space === spaces[activeIndex]}
+              onRemove={(action) => void remove(action, space)}
               onUndo={() => void lifecycle.undo(space.spaceId, space)}
             />
           ))}

@@ -1,7 +1,8 @@
 // The reader's spaces as one region sees them: the load state, the create in flight, and
 // the line the region's live region announces. Each frame holds its own copy; spaces are
 // not pushed by the host, so a frame learns of a change by its own write or a reload
-// (the inventory reloads when the host's route names a space it does not list).
+// (the inventory reloads when the host's route names a space it does not list, the main pane
+// when the route gives its space up).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSpace, listAllSpaces, navigateSpaces, type SpacesTarget } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
