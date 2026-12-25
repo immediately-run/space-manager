@@ -1,10 +1,14 @@
 // What a reader may do to a space as a whole (leave, delete, rename), and where such a
 // write stands. The rules live here only: the row menu and Settings ask `lifecycleActions`.
 import type { SpaceInfo } from "@immediately-run/sdk";
-import { MAX_SPACE_NAME_LENGTH } from "@immediately-run/platform-constants";
+import type { MAX_SPACE_NAME_LENGTH as PlatformNameLimit } from "@immediately-run/platform-constants";
 import { COPY } from "../data/copy";
 import { spaceName } from "./display";
 import { sortInventory } from "./inventory";
+
+// The package entry has a CommonJS cycle the sandbox rejects. Its declaration
+// is a literal type, so a change to the platform limit fails the build here.
+const MAX_SPACE_NAME_LENGTH: typeof PlatformNameLimit = 120;
 
 export type LifecycleAction = "leave" | "delete" | "rename";
 /** The two that take the space away, each behind an inline confirm. */
