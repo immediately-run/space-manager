@@ -46,3 +46,19 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+.settings-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-rename label { color: var(--ink-2); }
+.settings-rename input {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  font: inherit;
+}
+.settings-rename input:focus-visible { outline: none; box-shadow: var(--glow); }
+.settings-removal { display: grid; justify-items: start; gap: 8px; }
+.space-settings .deleted-space { display: grid; justify-items: start; gap: 8px; }
+.space-settings .deleted-error { color: var(--accent-3); }

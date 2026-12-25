@@ -1,14 +1,26 @@
 // The Settings activity's requests to the host, kept above the section switch and per space,
-// so leaving a section never forgets a conversion or a revoke that is still running.
+// so leaving a section never forgets a request that is still running.
 import { useEffect, useRef, useState } from "react";
-import { invoke, revokeGrant } from "@immediately-run/sdk";
+import { convertSpaceToShared, navigateSpaces, renameSpace, revokeGrant, type SpacesModeSpace } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
 import { codeOf, decodeApp } from "../lib/display";
+import { lifecycleFailure, type Removal } from "../lib/lifecycle";
 import { revocationKey, revokeFailureLine, type Revocation } from "../lib/settings";
+import { useSpaceLifecycle, type SpaceLifecycle } from "./useSpaceLifecycle";
 
 export type Conversion = { status: "converting" | "shared" } | { status: "failed"; line: string };
 
+export type Rename = { status: "renaming" } | { status: "failed"; line: string };
+
 export interface SettingsWork {
+  /** The shown space's name, with a rename the host has committed but not pushed yet. */
+  name: string;
+  renames: Readonly<Record<string, Rename | undefined>>;
+  /** Renames the shown space; resolves to whether the host did it. */
+  rename: (name: string) => Promise<boolean>;
+  lifecycle: SpaceLifecycle<SpacesModeSpace>;
+  /** Leaves or deletes; a space the reader left is not shown any longer. */
+  remove: (action: Removal, space: SpacesModeSpace) => Promise<void>;
   conversions: Readonly<Record<string, Conversion | undefined>>;
   convert: (spaceId: string) => Promise<void>;
   /** Forget a failed conversion, once the reader tries again. */
@@ -19,14 +31,20 @@ export interface SettingsWork {
   revoke: (appKey: string, spaceId: string) => Promise<void>;
 }
 
-export function useSettingsWork(shownSpace: string | undefined, announce: (line: string) => void): SettingsWork {
+/** `space` is the shown one as the host pushed it. */
+export function useSettingsWork(space: SpacesModeSpace | null | undefined, announce: (line: string) => void): SettingsWork {
+  const shownSpace = space?.id;
   const [conversions, setConversions] = useState<SettingsWork["conversions"]>({});
   const [revokes, setRevokes] = useState<Pick<SettingsWork, "revocations" | "revision">>({ revocations: {}, revision: 0 });
+  const [renames, setRenames] = useState<SettingsWork["renames"]>({});
+  // A committed name stands in for the one it replaced, `over`, until the host pushes another.
+  const [names, setNames] = useState<Readonly<Record<string, { over: string; name: string } | undefined>>>({});
   const shown = useRef(shownSpace);
   useEffect(() => { shown.current = shownSpace; }, [shownSpace]);
 
   // A line about a space the reader has left would sound like news about this one.
   const say = (spaceId: string, line: string) => { if (shown.current === spaceId) announce(line); };
+  const lifecycle = useSpaceLifecycle<SpacesModeSpace>(say);
   const setConversion = (spaceId: string, conversion: Conversion | undefined) =>
     setConversions((prev) => ({ ...prev, [spaceId]: conversion }));
 
@@ -34,8 +52,7 @@ export function useSettingsWork(shownSpace: string | undefined, announce: (line:
     setConversion(spaceId, { status: "converting" });
     say(spaceId, COPY.converting);
     try {
-      // Compatibility path until the SDK pin and R3-1447's host confirmation land.
-      await invoke("spaces:convertToShared", { spaceId, confirm: true });
+      await convertSpaceToShared(spaceId);
       setConversion(spaceId, { status: "shared" });
       say(spaceId, COPY.converted);
     } catch (e) {
@@ -68,5 +85,36 @@ export function useSettingsWork(shownSpace: string | undefined, announce: (line:
     }
   };
 
-  return { conversions, convert, clearConversion: (id) => setConversion(id, undefined), ...revokes, revoke };
+  const renamed = space ? names[space.id] : undefined;
+  const name = renamed && renamed.over === space?.name ? renamed.name : space?.name ?? "";
+
+  const rename = async (name: string) => {
+    if (!space) return false;
+    const { id } = space;
+    const sent = name.trim();
+    setRenames((prev) => ({ ...prev, [id]: { status: "renaming" } }));
+    say(id, COPY.renaming);
+    try {
+      await renameSpace(id, sent);
+    } catch (e) {
+      const line = lifecycleFailure("rename", codeOf(e));
+      setRenames((prev) => ({ ...prev, [id]: line === null ? undefined : { status: "failed", line } }));
+      if (line !== null) say(id, line);
+      return false;
+    }
+    setRenames((prev) => ({ ...prev, [id]: undefined }));
+    setNames((prev) => ({ ...prev, [id]: { over: space.name, name: sent } }));
+    say(id, COPY.renamed(sent));
+    return true;
+  };
+
+  const remove = async (action: Removal, removed: SpacesModeSpace) => {
+    const done = await lifecycle.remove(action, removed.id, removed);
+    if (!done || action !== "leave" || shown.current !== removed.id) return;
+    navigateSpaces({ spaceId: null, activity: "spaces" }).catch((e: unknown) => {
+      console.error("space-manager: navigateSpaces refused", e);
+    });
+  };
+
+  return { name, renames, rename, lifecycle, remove, conversions, convert, clearConversion: (id) => setConversion(id, undefined), ...revokes, revoke };
 }

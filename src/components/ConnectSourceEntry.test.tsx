@@ -14,7 +14,7 @@ const connect = () => userEvent.click(screen.getByRole("button", { name: "Connec
 
 beforeEach(() => {
   resetDoubles();
-  doubles.hostRequest.mockResolvedValue(answer({ id: "drive:folder-1" }));
+  doubles.connectSource.mockResolvedValue(answer({ id: "drive:folder-1" }));
 });
 
 describe("ConnectSourceEntry", () => {
@@ -23,13 +23,13 @@ describe("ConnectSourceEntry", () => {
     render(<ConnectSourceEntry onConnected={onConnected} />);
     await connect();
     await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
-    expect(doubles.hostRequest).toHaveBeenCalledTimes(1);
-    expect(doubles.hostRequest).toHaveBeenCalledWith("spaces", "connectSource", [{ scheme: "drive" }]);
+    expect(doubles.connectSource).toHaveBeenCalledTimes(1);
+    expect(doubles.connectSource).toHaveBeenCalledWith([{ scheme: "drive" }]);
   });
 
   it("paints no authorization chrome of its own: a busy label and nothing else", async () => {
     let resolve: (reply: ReturnType<typeof answer>) => void = () => {};
-    doubles.hostRequest.mockReturnValue(new Promise((r) => (resolve = r)));
+    doubles.connectSource.mockReturnValue(new Promise((r) => (resolve = r)));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
 
@@ -41,7 +41,7 @@ describe("ConnectSourceEntry", () => {
   });
 
   it("treats `cancelled` as calm: the reader backed out, nothing failed", async () => {
-    doubles.hostRequest.mockResolvedValue(refuse("cancelled"));
+    doubles.connectSource.mockResolvedValue(refuse("cancelled"));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
     await waitFor(() => expect(screen.getByRole("button", { name: "Connect Google Drive" })).toBeEnabled());
@@ -49,14 +49,14 @@ describe("ConnectSourceEntry", () => {
   });
 
   it("says what to do when the Google connection needs re-authorizing", async () => {
-    doubles.hostRequest.mockResolvedValue(refuse("google_reauth_required"));
+    doubles.connectSource.mockResolvedValue(refuse("google_reauth_required"));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
     expect(await screen.findByText(/Reconnect Google in Settings/)).toBeInTheDocument();
   });
 
   it("says so plainly when the deployment has no Drive connector", async () => {
-    doubles.hostRequest.mockResolvedValue(refuse("unsupported-scheme"));
+    doubles.connectSource.mockResolvedValue(refuse("unsupported-scheme"));
     render(<ConnectSourceEntry onConnected={() => {}} />);
     await connect();
     expect(await screen.findByText(/isn’t available on this deployment/)).toBeInTheDocument();

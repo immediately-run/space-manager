@@ -11,23 +11,26 @@ import SettingsSections from "./SettingsSections";
 beforeEach(resetDoubles);
 
 describe("SettingsSections", () => {
-  it.each([["personal", "owner"], ["shared", "reader"]] as const)(
-    "lists exactly Sharing and Apps for a %s %s",
-    (kind, role) => {
+  it.each([
+    ["personal", "owner", ["General", "Sharing", "Apps", "Danger"]],
+    ["shared", "reader", ["Sharing", "Apps", "Danger"]],
+  ] as const)(
+    "lists the sections of a %s %s, and falls back to the first for an unknown one",
+    (kind, role, titles) => {
       live.mode = {
-        route: { spaceId: "s1", activity: "settings", section: "danger" },
+        route: { spaceId: "s1", activity: "settings", section: "nowhere" },
         space: { id: "s1", name: "Notes", role, kind, root: null },
       };
       render(<SettingsSections />);
       expect(screen.getByRole("listbox", { name: "/SETTINGS" })).toBeInTheDocument();
-      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Sharing", "Apps"]);
-      expect(screen.getByRole("option", { name: "Sharing", selected: true })).toBeInTheDocument();
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(titles);
+      expect(screen.getByRole("option", { name: titles[0], selected: true })).toBeInTheDocument();
     },
   );
 
   it("asks the host to select a section and takes selection from the pushed route", async () => {
     live.mode = {
-      route: { spaceId: "s1", activity: "settings" },
+      route: { spaceId: "s1", activity: "settings", section: "sharing" },
       space: { id: "s1", name: "Notes", role: "owner", kind: "personal", root: null },
     };
     render(<SettingsSections />);
@@ -44,7 +47,7 @@ describe("SettingsSections", () => {
 
   it("says so when the host refuses to open a section", async () => {
     live.mode = {
-      route: { spaceId: "s1", activity: "settings" },
+      route: { spaceId: "s1", activity: "settings", section: "sharing" },
       space: { id: "s1", name: "Notes", role: "owner", kind: "personal", root: null },
     };
     doubles.navigateSpaces.mockRejectedValue(refusal("forbidden"));

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { GrantRecord, SpacesModeSpace } from "@immediately-run/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COPY } from "../data/copy";
-import { answer, doubles, live, push, refusal, refuse, resetDoubles } from "../test/sdkDouble";
+import { doubles, live, pending, push, refusal, resetDoubles } from "../test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("../test/sdkDouble")).sdkModule);
 
@@ -22,39 +22,30 @@ beforeEach(() => {
   doubles.listGrants.mockResolvedValue(grants);
 });
 
-function openSection(space: SpacesModeSpace, section?: string) {
+function openSection(space: SpacesModeSpace, section = "sharing") {
   live.mode = { route: { spaceId: space.id, activity: "settings", section }, space };
   return render(<SettingsSection />);
-}
-
-function pending<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
 }
 
 describe("SettingsSection — Sharing", () => {
   it("makes one host conversion request after confirmation and announces the committed result", async () => {
     const user = userEvent.setup();
-    const result = pending<ReturnType<typeof answer>>();
-    doubles.hostRequest.mockReturnValue(result.promise);
-    openSection(owner, "danger");
+    const result = pending<void>();
+    doubles.convertSpaceToShared.mockReturnValue(result.promise);
+    openSection(owner);
     const trigger = screen.getByRole("button", { name: "Convert to shared…" });
     expect(screen.getByText("Private. Only you have access.")).toBeInTheDocument();
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/Convert “Team notes” to shared\? This can’t be undone/)).toBeInTheDocument();
-    expect(doubles.hostRequest).not.toHaveBeenCalled();
+    expect(doubles.convertSpaceToShared).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Convert to shared" }));
     expect(trigger).toHaveTextContent("Converting…");
     expect(trigger).toHaveFocus();
     await user.click(trigger);
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    expect(doubles.hostRequest).toHaveBeenCalledExactlyOnceWith(
-      "spaces", "convertToShared", [{ spaceId: "s1", confirm: true }],
-    );
-    await act(async () => result.resolve(answer({ ok: true })));
+    expect(doubles.convertSpaceToShared).toHaveBeenCalledExactlyOnceWith("s1");
+    await act(async () => result.resolve());
     expect(screen.getByRole("status")).toHaveTextContent("This space is shared.");
     expect(trigger).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Sharing" })).toHaveFocus();
@@ -70,7 +61,7 @@ describe("SettingsSection — Sharing", () => {
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute("aria-disabled", "false");
-    expect(doubles.hostRequest).not.toHaveBeenCalled();
+    expect(doubles.convertSpaceToShared).not.toHaveBeenCalled();
   });
 
   it("shows only the shared statement to a reader", () => {
@@ -83,14 +74,14 @@ describe("SettingsSection — Sharing", () => {
     await user.click(screen.getByRole("button", { name: "Convert to shared…" }));
     await user.click(screen.getByRole("button", { name: "Convert to shared" }));
   };
-  const show = (space: SpacesModeSpace, section?: string) =>
+  const show = (space: SpacesModeSpace, section = "sharing") =>
     push({ mode: { route: { spaceId: space.id, activity: "settings", section }, space } });
 
   it.each([["forbidden", COPY.convertForbidden], ["unknown", COPY.convertFailed]])(
     "says why a conversion failed (%s), keeps focus, and drops the reason on the next try",
     async (code, line) => {
       const user = userEvent.setup();
-      doubles.hostRequest.mockResolvedValue(refuse(code));
+      doubles.convertSpaceToShared.mockRejectedValue(refusal(code));
       openSection(owner);
       await confirmConversion(user);
       expect(screen.getByRole("status")).toHaveTextContent(line);
@@ -106,7 +97,7 @@ describe("SettingsSection — Sharing", () => {
 
   it("a conversion the host's own dialog cancelled leaves the space private, with no error", async () => {
     const user = userEvent.setup();
-    doubles.hostRequest.mockResolvedValue(refuse("cancelled"));
+    doubles.convertSpaceToShared.mockRejectedValue(refusal("cancelled"));
     openSection(owner);
     await confirmConversion(user);
     const trigger = screen.getByRole("button", { name: "Convert to shared…" });
@@ -117,8 +108,8 @@ describe("SettingsSection — Sharing", () => {
 
   it("a conversion keeps running, and is announced, while another section is open", async () => {
     const user = userEvent.setup();
-    const result = pending<ReturnType<typeof answer>>();
-    doubles.hostRequest.mockReturnValue(result.promise);
+    const result = pending<void>();
+    doubles.convertSpaceToShared.mockReturnValue(result.promise);
     openSection(owner);
     await confirmConversion(user);
     await show(owner, "apps");
@@ -127,22 +118,22 @@ describe("SettingsSection — Sharing", () => {
     await user.click(trigger);
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
     await show(owner, "apps");
-    await act(async () => result.resolve(answer({ ok: true })));
+    await act(async () => result.resolve());
     expect(screen.getByRole("status")).toHaveTextContent(COPY.converted);
     await show(owner, "sharing");
     expect(screen.getByRole("region", { name: "Sharing" })).toHaveTextContent(COPY.converted);
-    expect(doubles.hostRequest).toHaveBeenCalledOnce();
+    expect(doubles.convertSpaceToShared).toHaveBeenCalledOnce();
   });
 
   it("a conversion belongs to its space: another private space stays private and hears nothing of it", async () => {
     const user = userEvent.setup();
-    const result = pending<ReturnType<typeof answer>>();
-    doubles.hostRequest.mockReturnValue(result.promise);
+    const result = pending<void>();
+    doubles.convertSpaceToShared.mockReturnValue(result.promise);
     openSection(owner);
     await confirmConversion(user);
     await show({ ...owner, id: "s2", name: "Diary" });
     expect(screen.getByRole("button", { name: "Convert to shared…" })).toHaveAttribute("aria-disabled", "false");
-    await act(async () => result.resolve(answer({ ok: true })));
+    await act(async () => result.resolve());
     expect(screen.getByRole("status")).not.toHaveTextContent(COPY.converted);
     expect(screen.getByText(COPY.privateSpace)).toBeInTheDocument();
     await show(owner);
