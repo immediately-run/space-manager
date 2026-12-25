@@ -23,6 +23,8 @@ export interface SpaceList {
   /** The last settle, for the region's `role="status"`. */
   announcement: { message: string; sequence: number };
   announce: (message: string) => void;
+  /** Clears the announcement if it still is this one. */
+  retract: (message: string) => void;
   /** Resolves to what the host answered, or to null when a newer request took this one's place. */
   reload: () => Promise<ListState | null>;
   /** Creates a space; resolves to the new space's id, or null when none settled. */
@@ -36,7 +38,7 @@ export interface SpaceList {
 export function useSpaceList(): SpaceList {
   const [state, setState] = useState<ListState>({ status: "loading" });
   const [pendingKind, setPendingKind] = useState<SpaceKind | null>(null);
-  const { announcement, announce } = useAnnounce();
+  const { announcement, announce, retract } = useAnnounce();
   // Only the newest list request may land: an older one answering late (the first load,
   // started before a create) would otherwise overwrite a list that has the new space.
   const latestLoad = useRef(0);
@@ -119,5 +121,5 @@ export function useSpaceList(): SpaceList {
     });
   };
 
-  return { state, pendingKind, announcement, announce, reload, create, navigate, settle };
+  return { state, pendingKind, announcement, announce, retract, reload, create, navigate, settle };
 }
