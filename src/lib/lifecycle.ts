@@ -44,6 +44,15 @@ export function lifecycleFailure(action: LifecycleAction | "restore", code: stri
   }
 }
 
+/** What came of a removal. `unclear` is any answer that does not say the space is still there: after
+ *  a timeout, for one, the host may yet take it away. */
+export type RemovalOutcome = "done" | "refused" | "unclear";
+
+/** The codes with which the host says no, or the reader backs out, before anything is written. */
+const REFUSALS: readonly (string | undefined)[] = ["cancelled", "forbidden", "auth-required", "owner-lockout"];
+
+export const removalOutcome = (code: string | undefined): RemovalOutcome => (REFUSALS.includes(code) ? "refused" : "unclear");
+
 /** Where a removal stands. `space` is what the surface held, so the row outlives a reload. */
 export type Lifecycle<T> =
   | { status: "pending"; action: Removal; space: T }

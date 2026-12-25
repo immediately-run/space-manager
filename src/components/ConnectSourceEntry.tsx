@@ -12,7 +12,7 @@ import { useState } from "react";
 import { invoke, useAuth } from "@immediately-run/sdk";
 import "./ConnectSourceEntry.css";
 
-export default function ConnectSourceEntry({ onConnected }: { onConnected: () => void | Promise<void> }) {
+export default function ConnectSourceEntry({ onConnected }: { onConnected: () => void | Promise<unknown> }) {
   const { status } = useAuth();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

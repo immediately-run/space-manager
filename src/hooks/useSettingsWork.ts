@@ -112,8 +112,8 @@ export function useSettingsWork(space: SpacesModeSpace | null | undefined, annou
   };
 
   const remove = async (action: Removal, removed: SpacesModeSpace) => {
-    const done = await lifecycle.remove(action, removed.id, removed);
-    if (!done || action !== "leave" || shown.current !== removed.id) return;
+    const outcome = await lifecycle.remove(action, removed.id, removed);
+    if (outcome !== "done" || action !== "leave" || shown.current !== removed.id) return;
     navigateSpaces({ spaceId: null, activity: "spaces" }).catch((e: unknown) => {
       console.error("space-manager: navigateSpaces refused", e);
     });
