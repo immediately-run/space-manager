@@ -7,7 +7,8 @@ export const REGION = {
   people: "panel.spaces.people",
   member: "mainpane.spaces.member",
   panel: "panel.spaces",
-  page: "page.spaces",
+  settingsSections: "panel.spaces.settings",
+  settingsSection: "mainpane.spaces.section",
 } as const;
 
 export type RegionView = keyof typeof REGION;
@@ -26,8 +27,10 @@ export function viewForRegion(region: string | null): RegionView {
       return "member";
     case REGION.panel:
       return "panel";
-    case REGION.page:
-      return "page";
+    case REGION.settingsSections:
+      return "settingsSections";
+    case REGION.settingsSection:
+      return "settingsSection";
     default:
       return "inventory";
   }

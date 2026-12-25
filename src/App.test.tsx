@@ -10,7 +10,6 @@ import { members, peopleMode } from "./test/peopleFixtures";
 import { doubles, live, resetDoubles } from "./test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("./test/sdkDouble")).sdkModule);
-vi.mock("@immediately-run/sdk/sandboxUtils", async () => (await import("./test/sdkDouble")).sandboxUtilsModule);
 
 import App from "./App";
 
@@ -71,11 +70,26 @@ describe("App", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("renders PanelSpaces in its full-tab layout, without Manage, for page.spaces", async () => {
-    live.region = REGION.page;
+  it("falls through to the inventory for the old page.spaces region", async () => {
+    live.region = "page.spaces";
     render(<App />);
-    expect(await screen.findByRole("button", { name: COPY.create })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Manage" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+  });
+
+  it("routes the Settings panel and main pane to their own views", async () => {
+    live.mode = {
+      route: { spaceId: "s1", activity: "settings", section: "apps" },
+      space: { id: "s1", name: "My space", role: "owner", kind: "personal", root: null },
+    };
+    live.region = REGION.settingsSections;
+    const panel = render(<App />);
+    expect(screen.getByRole("listbox", { name: "/SETTINGS" })).toBeInTheDocument();
+    panel.unmount();
+
+    live.region = REGION.settingsSection;
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "Apps that hold this space." })).toBeInTheDocument();
+    expect(await screen.findByText("No apps hold this space.")).toBeInTheDocument();
   });
 
   it("renders the inventory for a null region and for a region it does not know", async () => {

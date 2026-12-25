@@ -74,7 +74,7 @@ function PeoplePanel({ spaceId, mode }: { spaceId: string; mode: SpacesModeState
           ))}
         </ul>
       )}
-      {/* Conversion in People requires R3-1447's host confirmation, not the legacy wire literal. */}
+      {/* A private space is converted in Settings. Offering it here waits for R3-1447's host confirmation. */}
       {space?.kind === "shared" && canAdminister(space.role) && (
         <SpaceInvites spaceId={spaceId} members={members} reloadMembers={reload} self={self} announce={announce} />
       )}

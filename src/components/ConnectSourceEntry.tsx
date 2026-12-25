@@ -7,11 +7,9 @@
 // Drive, the granted scope or any of the wording. It sits beside the create door because
 // connecting a source is creating one.
 //
-// Called through `protocolRequest` because the pinned SDK has no typed `connectSource`;
-// the wire method is the contract either way.
+// Called by its catalog name because the pinned SDK has no typed `connectSource`.
 import { useState } from "react";
-import { useAuth } from "@immediately-run/sdk";
-import { protocolRequest } from "@immediately-run/sdk/sandboxUtils";
+import { invoke, useAuth } from "@immediately-run/sdk";
 import "./ConnectSourceEntry.css";
 
 export default function ConnectSourceEntry({ onConnected }: { onConnected: () => void | Promise<void> }) {
@@ -26,7 +24,7 @@ export default function ConnectSourceEntry({ onConnected }: { onConnected: () =>
     setBusy(true);
     setErr(null);
     try {
-      await protocolRequest("protocol-spaces", "connectSource", [{ scheme: "drive" }]);
+      await invoke("spaces:connectSource", { scheme: "drive" });
       await onConnected();
     } catch (e) {
       const code = (e as { code?: string })?.code;

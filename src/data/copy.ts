@@ -1,8 +1,9 @@
-// Every user-facing string the spaces mode's inventory renders, in one place. The
+// Every user-facing string this app's regions render, in one place. The
 // sentences come from the Spaces brief's copy section; a component imports them and
 // never spells them again.
 
 export const COPY = {
+  cancel: "Cancel",
   eyebrow: "/SPACES",
   heading: "Your spaces.",
   untitled: "Untitled space",
@@ -29,7 +30,6 @@ export const COPY = {
   open: "Open",
   personal: "personal",
   shared: "shared",
-  creatingRow: "creating…",
 
   // The create door.
   create: "Create a space",
@@ -42,12 +42,13 @@ export const COPY = {
   kindShared: "Shared",
   sharedNote: "More than one person will be able to change it.",
 
-  // The narrow panel and the full-tab page (panel.spaces, page.spaces).
+  // The narrow panel (panel.spaces).
   panelTitle: "Spaces",
   panelEmpty: "No spaces yet. Apps create them on demand.",
   panelSignIn: "Sign in to manage your spaces.",
   loading: "Loading…",
 
+  // People.
   peopleEyebrow: "/PEOPLE",
   peopleHeading: "People.",
   pickMember: "Pick someone to see their role.",
@@ -64,13 +65,10 @@ export const COPY = {
   noUser: (handle: string) => `No user “@${handle}”.`,
   alreadyMember: (handle: string) => `“@${handle}” is already a member.`,
   inviteQuota: "Too many pending invites.",
-  forbidden: "Not allowed.",
   inviteFailed: "Couldn’t invite.",
   pendingInvites: "Pending invites",
   pendingFailed: "Couldn’t load pending invites.",
   invitedBy: (label: string) => `invited by ${label}`,
-  revoke: "Revoke",
-  revoking: "Revoking…",
   revoked: "Invitation revoked.",
   revokeFailed: "Couldn’t revoke the invite.",
   memberActions: "Member actions",
@@ -82,12 +80,32 @@ export const COPY = {
   remove: "Remove",
   removed: "Member removed.",
   removeFailed: "Couldn’t remove.",
-  cancel: "Cancel",
+
+  // Settings.
+  settingsEyebrow: "/SETTINGS",
+  sectionFailed: "Couldn’t open this section.",
+  sharing: "Sharing",
+  privateSpace: "Private. Only you have access.",
   convert: "Convert to shared…",
+  // SPACES_UI_SPEC R-SPACES-1a, word for word.
+  convertQuestion: (name: string) =>
+    `Convert “${name}” to shared? This can’t be undone. Even if you remove everyone, apps will keep treating its contents as shared. Apps using this space may restart. To keep a private copy, create a new private space and copy the files you want.`,
+  convertConfirm: "Convert to shared",
   converting: "Converting…",
   converted: "This space is shared.",
-  privateSpace: "Private. Only you have access.",
-  confirmConversion: "Converting to shared cannot be undone. Apps and agents will treat this space more cautiously, because more than one person can change what is in it.",
   convertForbidden: "Only the owner can convert this space.",
   convertFailed: "Couldn’t convert the space.",
+  apps: "Apps",
+  appsEyebrow: "/APPS",
+  appsHeading: "Apps that hold this space.",
+  appsLoading: "Loading apps…",
+  appsFailed: "Could not load the apps that hold this space.",
+  appsEmpty: "No apps hold this space.",
+  appMay: (app: string, access: "read" | "change") => `${app} may ${access}`,
+  revoke: "Revoke",
+  revoking: "Revoking…",
+  appRevoked: (app: string) => `Revoked access for ${app}.`,
+  appRevokeFailed: (app: string) => `Couldn’t revoke access for ${app}.`,
+  forbidden: "Not allowed.",
+  signedOut: "Sign in and try again.",
 } as const;

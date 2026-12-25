@@ -9,6 +9,8 @@ import Launcher from "./regions/Launcher";
 import PanelSpaces from "./regions/PanelSpaces";
 import People from "./regions/People";
 import MemberPane from "./regions/Member";
+import SettingsSection from "./regions/SettingsSection";
+import SettingsSections from "./regions/SettingsSections";
 
 function App() {
   switch (viewForRegion(useRegion())) {
@@ -19,9 +21,11 @@ function App() {
     case "member":
       return <MemberPane />;
     case "panel":
-      return <PanelSpaces fullTab={false} />;
-    case "page":
-      return <PanelSpaces fullTab />;
+      return <PanelSpaces />;
+    case "settingsSections":
+      return <SettingsSections />;
+    case "settingsSection":
+      return <SettingsSection />;
     case "inventory":
       return <Inventory />;
   }
