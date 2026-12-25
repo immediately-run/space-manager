@@ -5,10 +5,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSpace, listAllSpaces, navigateSpaces, type SpacesTarget } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
+import { useAnnounce } from "../lib/announce";
 import {
   createFailureLine,
   listStateFromError,
   settledSpace,
+  type InventorySpace,
   type ListState,
   type SpaceKind,
 } from "../lib/inventory";
@@ -18,21 +20,25 @@ export interface SpaceList {
   /** The kind of the create in flight, or null when none is. */
   pendingKind: SpaceKind | null;
   /** The last settle, for the region's `role="status"`. */
-  announcement: string;
+  announcement: { message: string; sequence: number };
+  announce: (message: string) => void;
   reload: () => Promise<void>;
   /** Creates a space; resolves to the new space's id, or null when none settled. */
   create: (kind: SpaceKind) => Promise<string | null>;
   /** Asks the host to move; a refusal is logged and `failLine` is announced. */
   navigate: (target: SpacesTarget, failLine: string) => void;
+  /** Adds or drops one space, from the answer to a write this frame made. */
+  settle: (space: InventorySpace, present: boolean) => void;
 }
 
 export function useSpaceList(): SpaceList {
   const [state, setState] = useState<ListState>({ status: "loading" });
   const [pendingKind, setPendingKind] = useState<SpaceKind | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const { announcement, announce } = useAnnounce();
   // Only the newest list request may land: an older one answering late (the first load,
   // started before a create) would otherwise overwrite a list that has the new space.
   const latestLoad = useRef(0);
+  const loading = useRef(false);
   const current = useRef(state);
   useEffect(() => {
     current.current = state;
@@ -40,6 +46,7 @@ export function useSpaceList(): SpaceList {
 
   const reload = useCallback(async () => {
     const seq = ++latestLoad.current;
+    loading.current = true;
     let next: ListState;
     try {
       next = { status: "ready", spaces: await listAllSpaces() };
@@ -49,7 +56,9 @@ export function useSpaceList(): SpaceList {
       // logged so the cause is not lost.
       if (next.status !== "refused") console.error("space-manager: listAllSpaces failed", e);
     }
-    if (seq === latestLoad.current) setState(next);
+    if (seq !== latestLoad.current) return;
+    loading.current = false;
+    setState(next);
   }, []);
 
   useEffect(() => {
@@ -59,45 +68,52 @@ export function useSpaceList(): SpaceList {
     void run();
   }, [reload]);
 
-  const create = useCallback(
-    async (kind: SpaceKind): Promise<string | null> => {
-      setPendingKind(kind);
-      // The wait is announced at dispatch, then replaced by the settle.
-      setAnnouncement(COPY.creating);
-      try {
-        // The host takes `kind` on the wire; the pinned SDK types only `name`, so the
-        // options are widened here. The host validates the literal either way.
-        const mount = await createSpace({ kind } as unknown as Parameters<typeof createSpace>[0]);
-        const space = settledSpace(mount, kind);
-        if (space && current.current.status === "ready") {
-          // The create's own answer is the new row; no list round-trip.
-          setState((s) => (s.status === "ready" ? { status: "ready", spaces: [...s.spaces, space] } : s));
-        } else {
-          // No id to build the row from, or no settled list to add it to: ask again.
-          await reload();
-        }
-        setAnnouncement(COPY.created);
-        return mount.id ?? null;
-      } catch (e) {
-        // A cancel is the reader dismissing the host's consent: the wait line clears and
-        // nothing else is said.
-        const line = createFailureLine(e);
-        if (line !== null) console.error("space-manager: createSpace failed", e);
-        setAnnouncement(line ?? "");
-        return null;
-      } finally {
-        setPendingKind(null);
+  const create = async (kind: SpaceKind): Promise<string | null> => {
+    setPendingKind(kind);
+    // The wait is announced at dispatch, then replaced by the settle.
+    announce(COPY.creating);
+    try {
+      // The host takes `kind` on the wire; the pinned SDK types only `name`, so the
+      // options are widened here. The host validates the literal either way.
+      const mount = await createSpace({ kind } as unknown as Parameters<typeof createSpace>[0]);
+      const space = settledSpace(mount, kind);
+      if (space && current.current.status === "ready") {
+        // The create's own answer is the new row; no list round-trip.
+        setState((s) => (s.status === "ready" ? { status: "ready", spaces: [...s.spaces, space] } : s));
+      } else {
+        // No id to build the row from, or no settled list to add it to: ask again.
+        await reload();
       }
-    },
-    [reload],
-  );
+      announce(COPY.created);
+      return mount.id ?? null;
+    } catch (e) {
+      // A cancel is the reader dismissing the host's consent: the wait line clears and
+      // nothing else is said.
+      const line = createFailureLine(e);
+      if (line !== null) console.error("space-manager: createSpace failed", e);
+      announce(line ?? "");
+      return null;
+    } finally {
+      setPendingKind(null);
+    }
+  };
 
-  const navigate = useCallback((target: SpacesTarget, failLine: string) => {
+  const settle = useCallback((space: InventorySpace, present: boolean) => {
+    setState((s) => {
+      if (s.status !== "ready") return s;
+      const others = s.spaces.filter((other) => other.spaceId !== space.spaceId);
+      return { status: "ready", spaces: present ? [...others, space] : others };
+    });
+    // A list already on its way may have been read before the write.
+    if (loading.current) void reload();
+  }, [reload]);
+
+  const navigate = (target: SpacesTarget, failLine: string) => {
     navigateSpaces(target).catch((e: unknown) => {
       console.error("space-manager: navigateSpaces refused", e);
-      setAnnouncement(failLine);
+      announce(failLine);
     });
-  }, []);
+  };
 
-  return { state, pendingKind, announcement, reload, create, navigate };
+  return { state, pendingKind, announcement, announce, reload, create, navigate, settle };
 }

@@ -10,6 +10,7 @@ import { useSpaceList, type SpaceList } from "../hooks/useSpaceList";
 import { launcherLines, spaceCountLine, type SpaceKind } from "../lib/inventory";
 import CreateSpaceDoor from "../components/CreateSpaceDoor";
 import ConnectSourceEntry from "../components/ConnectSourceEntry";
+import LiveRegion from "../components/LiveRegion";
 import "./Launcher.css";
 
 export default function Launcher() {
@@ -25,9 +26,7 @@ export default function Launcher() {
   return (
     <>
       {selected === null && <NothingSelected list={list} onCreate={onCreate} />}
-      <p className="launch-status" role="status">
-        {list.announcement}
-      </p>
+      <div className="launch-status"><LiveRegion {...list.announcement} /></div>
     </>
   );
 }

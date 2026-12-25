@@ -2,6 +2,9 @@
 // sentences come from the Spaces brief's copy section; a component imports them and
 // never spells them again.
 
+/** How long a deleted space can be brought back from the surface that deleted it. */
+export const UNDO_WINDOW_MS = 60_000;
+
 export const COPY = {
   cancel: "Cancel",
   eyebrow: "/SPACES",
@@ -31,6 +34,35 @@ export const COPY = {
   personal: "personal",
   shared: "shared",
 
+  // Leaving, deleting and undoing, in a row and in Settings › Danger.
+  spaceActions: (name: string) => `Actions for ${name}`,
+  removal: {
+    leave: {
+      label: "Leave",
+      trigger: "Leave this space",
+      busy: "Leaving…",
+      question: "Leave this space? You will need a new invitation to return.",
+    },
+    delete: {
+      label: "Delete",
+      trigger: "Delete this space",
+      busy: "Deleting…",
+      question: `Delete this space? Members lose access now; you can undo for ${UNDO_WINDOW_MS / 1000} seconds.`,
+    },
+  },
+  left: (name: string) => `You left ${name}.`,
+  deleted: (name: string) => `${name} was deleted.`,
+  undo: "Undo",
+  restoring: "Restoring…",
+  restored: (name: string) => `${name} is back.`,
+  lifecycleFailed: {
+    leave: "Couldn’t leave this space.",
+    delete: "Couldn’t delete this space.",
+    restore: "Couldn’t restore this space.",
+    rename: "Couldn’t rename this space.",
+  },
+  ownerLockout: "A space must keep an owner.",
+
   // The create door.
   create: "Create a space",
   creating: "Creating…",
@@ -51,6 +83,14 @@ export const COPY = {
   // Settings.
   settingsEyebrow: "/SETTINGS",
   sectionFailed: "Couldn’t open this section.",
+  general: "General",
+  nameLabel: "Name",
+  rename: "Rename",
+  renaming: "Renaming…",
+  renamed: (name: string) => `Renamed to ${name}.`,
+  nameEmpty: "Enter a name.",
+  nameTooLong: (max: number) => `Use at most ${max} characters.`,
+  danger: "Danger",
   sharing: "Sharing",
   privateSpace: "Private. Only you have access.",
   convert: "Convert to shared…",

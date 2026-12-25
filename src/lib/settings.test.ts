@@ -3,14 +3,23 @@ import { describe, expect, it } from "vitest";
 import { grantRows, grantRuleLabel, grantRules, grantsForSpace, resolveSection, visibleSections } from "./settings";
 
 describe("settings", () => {
+  it.each([
+    ["personal", "owner", ["general", "sharing", "apps", "danger"]],
+    ["shared", "owner", ["general", "sharing", "apps", "danger"]],
+    ["shared", "writer", ["sharing", "apps", "danger"]],
+    ["shared", "reader", ["sharing", "apps", "danger"]],
+  ] as const)("a %s space shows its %s these sections, in this order", (kind, role, ids) => {
+    expect(visibleSections({ kind, role }).map(({ id }) => id)).toEqual(ids);
+  });
+
   it("hides Sharing on inconsistent private/non-owner input", () => {
-    expect(visibleSections({ kind: "personal", role: "reader" }).map(({ id }) => id)).toEqual(["apps"]);
+    expect(visibleSections({ kind: "personal", role: "reader" }).map(({ id }) => id)).toEqual(["apps", "danger"]);
   });
 
   it("falls back to the first visible section for a missing or unknown id", () => {
     const visible = visibleSections({ kind: "personal", role: "owner" });
-    expect(resolveSection("danger", visible)?.id).toBe("sharing");
-    expect(resolveSection(undefined, visible)?.id).toBe("sharing");
+    expect(resolveSection("nowhere", visible)?.id).toBe("general");
+    expect(resolveSection(undefined, visible)?.id).toBe("general");
     expect(resolveSection("apps", visible)?.id).toBe("apps");
     expect(resolveSection("danger", [])).toBeUndefined();
   });
