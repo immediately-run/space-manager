@@ -12,7 +12,7 @@ import { useState } from "react";
 import { acceptInvite, declineInvite, useInvites, type Invite } from "@immediately-run/sdk";
 import { httpsAvatar, spaceName } from "../lib/display";
 
-export default function InvitationsInbox({ onAccepted }: { onAccepted: () => void | Promise<void> }) {
+export default function InvitationsInbox({ onAccepted }: { onAccepted: () => void | Promise<unknown> }) {
   const invites = useInvites();
   const [busy, setBusy] = useState<string | null>(null);
 

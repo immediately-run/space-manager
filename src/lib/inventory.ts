@@ -89,7 +89,7 @@ export function createFailureLine(e: unknown): string | null {
 /**
  * Whether the inventory should list again because the host's route selects a space it
  * does not list: one just created in the main pane, or one accepted from notifications.
- * Once per routed id, so a space the reader cannot list does not loop.
+ * Once per routed id that was read for, so a space the reader cannot list does not loop.
  */
 export function shouldRelist(state: ListState, routedId: string | null, relistedFor: string | null): boolean {
   if (state.status !== "ready" || routedId === null || routedId === relistedFor) return false;

@@ -17,8 +17,19 @@ export function grantsForSpace(grants: readonly GrantRecord[], spaceId: string):
   return grants.filter((grant) => grant.spaceId === spaceId);
 }
 
-export function grantRowLabel(grant: GrantRecord): string {
-  return COPY.appMay(decodeApp(grant.appKey), grant.mode === "ro" ? "read" : "change");
+export interface GrantRule {
+  subtree: string;
+  mode: "ro" | "rw";
+}
+
+/** Everything one grant allows. Its `subtree` and `mode` only copy the first rule; a host that
+ *  sends no `rules` has just that one. The SDK's type has `rules` from 0.101 on. */
+export function grantRules({ rules, subtree = "/", mode }: GrantRecord & { rules?: GrantRule[] }): GrantRule[] {
+  return rules?.length ? rules : [{ subtree, mode }];
+}
+
+export function grantRuleLabel(appKey: string, { mode }: GrantRule): string {
+  return COPY.appMay(decodeApp(appKey), mode === "ro" ? "read" : "change");
 }
 
 /** Where one app's revoke in one space stands. `revision` counts the committed revokes. */

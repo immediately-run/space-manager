@@ -6,13 +6,39 @@
 .inv-msg, .inv-refused { color: var(--ink-2); }
 .inv-refused { padding: 18px 14px; font: 400 14px/1.45 var(--sans); }
 
-.inv-list, .inv-skeleton { list-style: none; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md); }
+.inv:focus { outline: none; }
+
+/* The listbox and the rows' menus are siblings that share these lines: an option cannot
+   hold a button. Row n takes line `--row` (the option, its menu beside it) and the next one
+   (the confirmation, a failure or Undo), which is empty most of the time. */
+.inv-rows { --menu: 30px; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.inv-list, .inv-skeleton { list-style: none; border: 1px solid var(--line); border-radius: var(--r-md); }
+.inv-skeleton { display: flex; flex-direction: column; }
+.inv-list { grid-column: 1 / -1; display: grid; grid-template: subgrid / minmax(0, 1fr); }
+.inv-cells { display: contents; }
+.inv-actions { grid-area: var(--row) / 2; place-self: center end; margin-inline-end: 12px; opacity: 0; }
+.inv-actions.is-shown, .inv-actions:focus-within { opacity: 1; }
+.inv-actions .btn-ghost { justify-content: center; min-width: var(--menu); min-height: 28px; padding: 3px 8px; font-size: 12px; }
+.inv-actions .btn-ghost[aria-disabled="true"], .inv-detail .btn-ghost[aria-disabled="true"] { opacity: .65; cursor: default; }
+.inv-detail { grid-area: calc(var(--row) + 1) / 1 / auto / -1; padding: 0 12px 12px; color: var(--ink-2); font-size: 13px; }
+.inv-detail .deleted-space { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding-top: 12px; }
+.inv-detail .deleted-space .btn-ghost { margin: 0; }
+.inv-cells:not(:first-of-type) .deleted-space { border-top: 1px solid var(--line); }
+.inv-cells:first-of-type .deleted-space { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.inv-detail .btn-ghost { min-height: 28px; padding: 3px 12px; margin: 8px 8px 0 0; font-size: 12px; }
+.inv-detail.inv-error, .deleted-error { color: var(--accent-3); }
+@media (hover: none) { .inv-actions { opacity: 1; } }
+@media (pointer: coarse) {
+  .inv-rows { --menu: 44px; }
+  .inv-actions .btn-ghost, .inv-detail .btn-ghost { min-height: 44px; }
+}
 .inv-list:focus-visible { outline: none; box-shadow: var(--glow); }
 
-.inv-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px; cursor: pointer; border-top: 1px solid var(--line); }
+.inv-row { grid-row: var(--row); display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px calc(var(--menu) + 20px) 10px 12px; cursor: pointer; border-top: 1px solid var(--line); }
 .inv-row:first-child { border-top: 0; }
 .inv-row:hover, .inv-list:focus .inv-row.is-active { background: var(--panel-2); }
 .inv-row.is-selected { box-shadow: inset 2px 0 0 var(--accent-2); }
+.inv-row.is-pending { opacity: .65; cursor: default; }
 .inv-row-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .inv-row-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -22,7 +48,7 @@
    while the listbox has focus); the gradient primary is the main pane's create door
    until a space is selected. */
 .inv-row-open { visibility: hidden; min-height: 24px; padding: 3px 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: transparent; color: var(--ink); font: 600 12px var(--sans); cursor: pointer; }
-.inv-row:hover .inv-row-open, .inv-list:focus .inv-row.is-active .inv-row-open { visibility: visible; }
+.inv-row:not(.is-pending):hover .inv-row-open, .inv-list:focus .inv-row.is-active:not(.is-pending) .inv-row-open { visibility: visible; }
 .inv-row-open:hover { border-color: var(--accent-2); }
 
 .inv-skeleton-row { height: 44px; border-top: 1px solid var(--line); background: linear-gradient(90deg, transparent, var(--panel-2), transparent); }
@@ -32,6 +58,8 @@
 .inv-invites:hover { color: var(--ink); }
 
 .inv-status { min-height: 1.45em; font-size: 12px; color: var(--ink-2); }
+/* A row already shows the line: it is only spoken here. */
+.inv-status.is-in-row { overflow: hidden; height: 0; min-height: 0; }
 
 @media (max-width: 480px) {
   .inv-row-open, .inv-invites { min-height: 44px; }

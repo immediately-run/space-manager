@@ -10,6 +10,10 @@ import { members, peopleMode } from "./test/peopleFixtures";
 import { doubles, live, resetDoubles } from "./test/sdkDouble";
 
 vi.mock("@immediately-run/sdk", async () => (await import("./test/sdkDouble")).sdkModule);
+// Both Spaces regions must boot when the sandbox cannot load this build-time package.
+vi.mock("@immediately-run/platform-constants", () => {
+  throw new Error("platform-constants is unavailable in the app frame");
+});
 
 import App from "./App";
 
