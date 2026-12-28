@@ -1,6 +1,5 @@
 // Display helpers shared by every region of this app. Owner-written fields (names,
-// logins, avatar URLs) are untrusted: React escapes text children, so a name is safe as
-// `{...}`, but a URL is not text and gets its own guard here.
+// logins) are untrusted: React escapes text children, so a name is safe as `{...}`.
 import type { Member } from "@immediately-run/sdk";
 import { COPY } from "../data/copy";
 
@@ -29,15 +28,8 @@ export const decodeApp = (appKey: string): string => {
 export const labelOf = (m: Member): string =>
   m.login ? `@${m.login}` : `#${uidOf(m.grantee).split(":").slice(1).join(":") || uidOf(m.grantee)}`;
 
-/** Accept only an `https:` avatar, so a crafted `javascript:` or `data:` value never reaches an `<img src>`. */
-export const httpsAvatar = (url: string | undefined): string | undefined => {
-  if (!url) return undefined;
-  try {
-    return new URL(url).protocol === "https:" ? url : undefined;
-  } catch {
-    return undefined;
-  }
-};
+/** The first letter of a name, as a mark in place of a picture. A character is not cut in half. */
+export const initialOf = (name: string): string => [...name.trim()][0]?.toUpperCase() ?? "";
 
 /** A space's name as shown, with the host's own fallback for an unnamed space. */
 export const spaceName = (name: string | undefined): string => name ?? COPY.untitled;

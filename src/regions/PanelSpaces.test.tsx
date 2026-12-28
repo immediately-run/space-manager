@@ -73,11 +73,19 @@ describe("PanelSpaces — the Invitations inbox", () => {
     expect(container.querySelector('img[src="x"]')).toBeNull();
   });
 
-  it("a non-https avatar never reaches an <img src>", async () => {
+  it("an invitation shows the initial of the space, and never loads a picture from the web", async () => {
     const { container } = render(<PanelSpaces />);
-    await push({ invites: [{ ...sharedDocsInvite, avatarUrl: "javascript:alert(1)" }] });
+    await push({
+      invites: [
+        { ...sharedDocsInvite, name: " élan", avatarUrl: "https://pictures.example/a.png" },
+        { ...sharedDocsInvite, spaceId: "s10", name: "😀 fun", avatarUrl: "javascript:alert(1)" },
+        { ...sharedDocsInvite, spaceId: "s11", name: undefined },
+      ],
+    });
     await screen.findByText("Invitations");
+    expect([...container.querySelectorAll(".sm-av")].map((mark) => mark.textContent)).toEqual(["É", "😀", "U"]);
     expect(container.querySelector("img")).toBeNull();
+    expect(container.innerHTML).not.toContain("pictures.example");
   });
 });
 
