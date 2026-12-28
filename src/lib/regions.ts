@@ -4,6 +4,8 @@
 export const REGION = {
   inventory: "panel.spaces.inventory",
   launcher: "mainpane.spaces.launcher",
+  people: "panel.spaces.people",
+  member: "mainpane.spaces.member",
   panel: "panel.spaces",
   settingsSections: "panel.spaces.settings",
   settingsSection: "mainpane.spaces.section",
@@ -19,6 +21,10 @@ export function viewForRegion(region: string | null): RegionView {
   switch (region) {
     case REGION.launcher:
       return "launcher";
+    case REGION.people:
+      return "people";
+    case REGION.member:
+      return "member";
     case REGION.panel:
       return "panel";
     case REGION.settingsSections:

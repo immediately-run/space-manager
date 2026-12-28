@@ -103,7 +103,7 @@ export default function Inventory() {
   const inRow = rows.some((space) => shownLine(entryOf(space)) === list.announcement.message);
   // Each row has two lines of the grid: the option with its menu, and what the menu opens.
   const line = (space: InventorySpace) => ({ "--row": 2 * rows.indexOf(space) + 1 }) as CSSProperties;
-  const activeIndex = activeOption(spaces, selectedId, active);
+  const activeIndex = activeOption(spaces.length, spaces.findIndex((s) => s.spaceId === selectedId), active);
   const optionId = (i: number) => `${baseId}-opt-${i}`;
   const pointer = inviteLine(invites.length);
 

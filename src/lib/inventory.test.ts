@@ -187,12 +187,11 @@ describe("listbox movement", () => {
 
   it("starts on the selected space, follows the reader's moves, and stays inside a shrinking list", () => {
     const items = [space("a", "A"), space("b", "B"), space("c", "C")];
-    expect(activeOption(items, "b", null)).toBe(1);
-    expect(activeOption(items, null, null)).toBe(0);
-    expect(activeOption(items, "gone", null)).toBe(0);
-    expect(activeOption(items, "b", 2)).toBe(2);
-    expect(activeOption(items.slice(0, 1), "a", 2)).toBe(0);
-    expect(activeOption([], null, 3)).toBe(0);
+    expect(activeOption(items.length, 1, null)).toBe(1);
+    expect(activeOption(items.length, -1, null)).toBe(0);
+    expect(activeOption(items.length, 1, 2)).toBe(2);
+    expect(activeOption(1, 0, 2)).toBe(0);
+    expect(activeOption(0, -1, 3)).toBe(0);
   });
 });
 
